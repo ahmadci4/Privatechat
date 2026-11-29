@@ -601,13 +601,13 @@
     "users": {
       ".read": "auth != null",
       "$uid": {
-        ".write": "auth != null && auth.uid === $uid"
+        ".write": "auth != null && auth.uid == $uid"
       }
     },
     "chats": {
       "$roomId": {
-        ".read": "auth != null && ($roomId === 'grup_keluarga' || $roomId === 'grup_kerja' || $roomId.contains(auth.uid))",
-        ".write": "auth != null && ($roomId === 'grup_keluarga' || $roomId === 'grup_kerja' || $roomId.contains(auth.uid))"
+        ".read": "auth != null && ($roomId == 'grup_keluarga' || $roomId == 'grup_kerja' || $roomId.contains(auth.uid))",
+        ".write": "auth != null && ($roomId == 'grup_keluarga' || $roomId == 'grup_kerja' || $roomId.contains(auth.uid))"
       }
     },
     "calls": {
@@ -650,16 +650,17 @@
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
     // =========================================================================
-    // KONFIGURASI FIREBASE (TEMPEL MILIK ANDA DI SINI)
+    // KONFIGURASI FIREBASE (SUDAH TERHUBUNG KE PROYEK PRIVATE-CHAT-B102F)
     // =========================================================================
     const FIREBASE_CONFIG = {
-      apiKey: "GANTI_DENGAN_API_KEY_ANDA",
-      authDomain: "proyek-anda.firebaseapp.com",
-      databaseURL: "https://proyek-anda-default-rtdb.asia-southeast1.firebasedatabase.app",
-      projectId: "proyek-anda",
-      storageBucket: "proyek-anda.appspot.com",
-      messagingSenderId: "1234567890",
-      appId: "1:1234567890:web:abcdef123456"
+      apiKey: "AIzaSyBkZlhPrLWp8TJZv2JdXS43ojiDOQhpibA",
+      authDomain: "private-chat-b102f.firebaseapp.com",
+      databaseURL: "https://private-chat-b102f-default-rtdb.asia-southeast2.firebasedatabase.app",
+      projectId: "private-chat-b102f",
+      storageBucket: "private-chat-b102f.firebasestorage.app",
+      messagingSenderId: "976028589694",
+      appId: "1:976028589694:web:36cad31876802122ab822f",
+      measurementId: "G-H7PVR28G45"
     };
 
     const INVITE_PIN = "KELUARGA2026";
