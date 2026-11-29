@@ -683,13 +683,13 @@
           <p id="call-status-text" class="text-xs text-emerald-300 font-medium mt-1">Memanggil...</p>
           <p id="call-timer" class="text-xs text-white/60 mt-1 hidden">00:00</p>
         </div>
-
-        <video id="local-video" autoplay muted playsinline class="hidden absolute bottom-4 right-4 w-28 sm:w-36 h-36 sm:h-44 object-cover rounded-2xl border-2 border-white/30 shadow-xl bg-black"></video>
-      </div>
-
-      <div class="p-5 bg-black/35 flex items-center justify-center gap-4">
+      <div class="p-5 bg-black/35 flex items-center justify-center gap-3 sm:gap-4">
         <button type="button" id="btn-accept-call" onclick="acceptIncomingCall()" class="hidden px-6 py-3 rounded-full bg-emerald-500 hover:bg-emerald-400 text-white font-semibold text-sm shadow-lg">
           Terima
+        </button>
+
+        <button type="button" id="btn-toggle-speaker" onclick="forceEnableSpeaker()" title="Aktifkan Suara / Speaker" class="w-12 h-12 rounded-full vision-glass-btn flex items-center justify-center text-white">
+          🔊
         </button>
 
         <button type="button" id="btn-toggle-mic" onclick="toggleCallMic()" title="Mikrofon" class="w-12 h-12 rounded-full vision-glass-btn flex items-center justify-center text-white">
@@ -758,8 +758,12 @@
     const RTC_CONFIG = {
       iceServers: [
         { urls: "stun:stun.l.google.com:19302" },
-        { urls: "stun:stun1.l.google.com:19302" }
-      ]
+        { urls: "stun:stun1.l.google.com:19302" },
+        { urls: "stun:stun2.l.google.com:19302" },
+        { urls: "stun:stun3.l.google.com:19302" },
+        { urls: "stun:stun4.l.google.com:19302" }
+      ],
+      iceCandidatePoolSize: 10
     };
 
     // Daftarkan Service Worker untuk PWABuilder
@@ -790,6 +794,8 @@
     // WebRTC State
     let peerConnection = null;
     let localStream = null;
+    let remoteStream = null;
+    let pendingIceCandidates = [];
     let currentCallType = "video";
     let incomingCallData = null;
     let ringtoneInterval = null;
@@ -797,6 +803,8 @@
     let callSeconds = 0;
     let isMicMuted = false;
     let isCamOff = false;
+    let unsubscribeCallRoom = null;
+    let unsubscribeCallCandidates = null;
 
     // Muat Tema Tersimpan Milik Pengguna
     const savedTheme = localStorage.getItem("ngarang_theme") || "vision";
@@ -1590,6 +1598,7 @@
     // PANGGILAN SUARA & VIDEO CALL (WEBRTC + AUDIO STREAMING JERNIH)
     // =========================================================================
     function attachRemoteMediaStream(stream) {
+      remoteStream = stream;
       const remoteAudio = document.getElementById("remote-audio");
       const remoteVid = document.getElementById("remote-video");
 
@@ -1597,19 +1606,69 @@
         remoteAudio.srcObject = stream;
         remoteAudio.muted = false;
         remoteAudio.volume = 1.0;
-        remoteAudio.play().catch(() => {});
+        remoteAudio.play().catch(() => {
+          showToast("Ketuk ikon speaker 🔊 jika suara belum terdengar.", "info");
+        });
       }
 
-      if (remoteVid) {
+      if (remoteVid && currentCallType === "video") {
         remoteVid.srcObject = stream;
-        remoteVid.muted = false;
-        remoteVid.volume = 1.0;
-        if (currentCallType === "video") {
-          remoteVid.classList.remove("hidden");
-          document.getElementById("call-avatar-stage").classList.add("hidden");
-          remoteVid.play().catch(() => {});
-        }
+        remoteVid.muted = true; // Audio ditangani khusus oleh #remote-audio agar tidak ganda/gema
+        remoteVid.classList.remove("hidden");
+        document.getElementById("call-avatar-stage").classList.add("hidden");
+        remoteVid.play().catch(() => {});
       }
+    }
+
+    window.forceEnableSpeaker = () => {
+      const remoteAudio = document.getElementById("remote-audio");
+      if (remoteAudio) {
+        if (remoteStream) remoteAudio.srcObject = remoteStream;
+        remoteAudio.muted = false;
+        remoteAudio.volume = 1.0;
+        remoteAudio.play()
+          .then(() => showToast("Speaker panggilan aktif!", "success"))
+          .catch(() => showToast("Pastikan volume media HP Anda dinaikkan.", "info"));
+      }
+    };
+
+    async function flushPendingCandidates() {
+      if (!peerConnection || !peerConnection.remoteDescription) return;
+      while (pendingIceCandidates.length > 0) {
+        const cand = pendingIceCandidates.shift();
+        await peerConnection.addIceCandidate(new RTCIceCandidate(cand)).catch(() => {});
+      }
+    }
+
+    function setupPeerConnectionHandlers() {
+      peerConnection = new RTCPeerConnection(RTC_CONFIG);
+      pendingIceCandidates = [];
+
+      localStream.getTracks().forEach(track => {
+        track.enabled = true;
+        peerConnection.addTrack(track, localStream);
+      });
+
+      peerConnection.ontrack = (ev) => {
+        if (ev.streams && ev.streams[0]) {
+          attachRemoteMediaStream(ev.streams[0]);
+        } else if (ev.track) {
+          const fallbackStream = remoteStream || new MediaStream();
+          fallbackStream.addTrack(ev.track);
+          attachRemoteMediaStream(fallbackStream);
+        }
+      };
+
+      peerConnection.oniceconnectionstatechange = () => {
+        if (!peerConnection) return;
+        const st = peerConnection.iceConnectionState;
+        if (st === "connected" || st === "completed") {
+          document.getElementById("call-status-text").textContent = "Terhubung • Suara Aktif";
+          forceEnableSpeaker();
+        } else if (st === "failed" || st === "disconnected") {
+          document.getElementById("call-status-text").textContent = "Koneksi terputus...";
+        }
+      };
     }
 
     window.startCall = async (type) => {
@@ -1641,14 +1700,7 @@
           localVid.classList.remove("hidden");
         }
 
-        peerConnection = new RTCPeerConnection(RTC_CONFIG);
-        localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
-
-        peerConnection.ontrack = (ev) => {
-          if (ev.streams && ev.streams[0]) {
-            attachRemoteMediaStream(ev.streams[0]);
-          }
-        };
+        setupPeerConnectionHandlers();
 
         const targetCallRef = ref(db, `calls/${activeContact.id}`);
         await remove(targetCallRef);
@@ -1674,7 +1726,8 @@
           offer: { type: offer.type, sdp: offer.sdp }
         });
 
-        onValue(targetCallRef, async (snap) => {
+        if (unsubscribeCallRoom) unsubscribeCallRoom();
+        unsubscribeCallRoom = onValue(targetCallRef, async (snap) => {
           const data = snap.val();
           if (!data && peerConnection) {
             endCurrentCall(false);
@@ -1683,17 +1736,23 @@
           if (data && data.answer && peerConnection && !peerConnection.currentRemoteDescription) {
             stopRingtoneSound();
             await peerConnection.setRemoteDescription(new RTCSessionDescription(data.answer));
+            await flushPendingCandidates();
             document.getElementById("call-status-text").textContent = "Terhubung";
             startCallTimer();
           }
         });
 
-        onValue(ref(db, `calls/${activeContact.id}/calleeCandidates`), (snap) => {
-          snap.forEach(c => {
+        if (unsubscribeCallCandidates) unsubscribeCallCandidates();
+        unsubscribeCallCandidates = onValue(ref(db, `calls/${activeContact.id}/calleeCandidates`), async (snap) => {
+          const list = [];
+          snap.forEach(c => { list.push(c.val()); });
+          for (const cand of list) {
             if (peerConnection && peerConnection.remoteDescription) {
-              peerConnection.addIceCandidate(new RTCIceCandidate(c.val())).catch(() => {});
+              await peerConnection.addIceCandidate(new RTCIceCandidate(cand)).catch(() => {});
+            } else {
+              pendingIceCandidates.push(cand);
             }
-          });
+          }
         });
       } catch (err) {
         stopRingtoneSound();
@@ -1740,20 +1799,15 @@
           localVid.classList.remove("hidden");
         }
 
-        peerConnection = new RTCPeerConnection(RTC_CONFIG);
-        localStream.getTracks().forEach(t => peerConnection.addTrack(t, localStream));
-
-        peerConnection.ontrack = (ev) => {
-          if (ev.streams && ev.streams[0]) {
-            attachRemoteMediaStream(ev.streams[0]);
-          }
-        };
+        setupPeerConnectionHandlers();
 
         peerConnection.onicecandidate = (ev) => {
           if (ev.candidate) push(ref(db, `calls/${currentUser.uid}/calleeCandidates`), ev.candidate.toJSON());
         };
 
         await peerConnection.setRemoteDescription(new RTCSessionDescription(incomingCallData.offer));
+        await flushPendingCandidates();
+
         const answer = await peerConnection.createAnswer();
         await peerConnection.setLocalDescription(answer);
 
@@ -1762,12 +1816,17 @@
           status: "connected"
         });
 
-        onValue(ref(db, `calls/${currentUser.uid}/callerCandidates`), (snap) => {
-          snap.forEach(c => {
+        if (unsubscribeCallCandidates) unsubscribeCallCandidates();
+        unsubscribeCallCandidates = onValue(ref(db, `calls/${currentUser.uid}/callerCandidates`), async (snap) => {
+          const list = [];
+          snap.forEach(c => { list.push(c.val()); });
+          for (const cand of list) {
             if (peerConnection && peerConnection.remoteDescription) {
-              peerConnection.addIceCandidate(new RTCIceCandidate(c.val())).catch(() => {});
+              await peerConnection.addIceCandidate(new RTCIceCandidate(cand)).catch(() => {});
+            } else {
+              pendingIceCandidates.push(cand);
             }
-          });
+          }
         });
 
         document.getElementById("call-status-text").textContent = "Terhubung";
@@ -1781,8 +1840,12 @@
     window.endCurrentCall = async (notifyFirebase = true) => {
       stopRingtoneSound();
       stopCallTimer();
+      if (unsubscribeCallRoom) { unsubscribeCallRoom(); unsubscribeCallRoom = null; }
+      if (unsubscribeCallCandidates) { unsubscribeCallCandidates(); unsubscribeCallCandidates = null; }
       if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
       if (peerConnection) { peerConnection.close(); peerConnection = null; }
+      remoteStream = null;
+      pendingIceCandidates = [];
 
       const remoteAudio = document.getElementById("remote-audio");
       if (remoteAudio) remoteAudio.srcObject = null;
