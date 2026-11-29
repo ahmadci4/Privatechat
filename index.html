@@ -246,8 +246,8 @@
       <!-- ================================================================= -->
       <nav aria-label="Navigasi Ruang" class="hidden sm:flex flex-col items-center gap-3 p-2.5 rounded-full vision-rail shrink-0 z-20">
         <!-- Avatar Profil Saya -->
-        <button type="button" onclick="showToast('Profil Anda: ' + currentUser.displayName, 'info')" title="Profil Saya" class="relative group">
-          <div id="rail-my-avatar" class="w-10 h-10 rounded-full bg-gradient-to-tr from-emerald-400 to-teal-600 text-white font-bold text-xs flex items-center justify-center shadow-md ring-2 ring-white/30">
+        <button type="button" onclick="openProfileModal()" title="Edit Nama &amp; Profil Saya" class="relative group">
+          <div id="rail-my-avatar" class="w-10 h-10 rounded-full bg-gradient-to-tr from-emerald-400 to-teal-600 text-white font-bold text-xs flex items-center justify-center shadow-md ring-2 ring-white/30 group-hover:scale-105 transition-transform">
             U
           </div>
           <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-stone-800"></span>
@@ -330,6 +330,7 @@
               </div>
               <!-- Tombol Aksi Mobile -->
               <div class="flex sm:hidden items-center gap-1.5">
+                <button type="button" onclick="openProfileModal()" title="Edit Profil" id="mobile-my-avatar" class="w-7 h-7 rounded-full bg-gradient-to-tr from-emerald-400 to-teal-600 text-white font-bold text-[10px] flex items-center justify-center shadow">U</button>
                 <button type="button" onclick="toggleSound()" class="p-2 rounded-full vision-glass-btn text-xs">🔔</button>
                 <button type="button" onclick="openSetupModal()" class="p-2 rounded-full vision-glass-btn text-xs">⚙️</button>
                 <button type="button" onclick="handleLogout()" class="p-2 rounded-full vision-glass-btn text-xs">🚪</button>
@@ -568,6 +569,46 @@
   </div>
 
   <!-- ===================================================================== -->
+  <!-- MODAL EDIT PROFIL & NAMA PENGGUNA                                     -->
+  <!-- ===================================================================== -->
+  <div id="profile-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="vision-window rounded-[32px] max-w-sm w-full p-6 sm:p-7 text-white msg-animate">
+      <div class="flex items-center justify-between pb-3 border-b border-white/15">
+        <h3 class="text-base font-bold">Edit Profil Saya</h3>
+        <button type="button" onclick="closeProfileModal()" class="w-8 h-8 rounded-full vision-glass-btn flex items-center justify-center text-white">✕</button>
+      </div>
+
+      <form onsubmit="handleSaveProfile(event)" class="mt-5 space-y-4">
+        <div class="flex flex-col items-center">
+          <div id="profile-modal-avatar" class="w-16 h-16 rounded-full bg-gradient-to-tr from-emerald-400 to-teal-600 text-white font-bold text-lg flex items-center justify-center shadow-lg ring-2 ring-white/30">
+            U
+          </div>
+          <p id="profile-modal-email" class="text-[11px] text-white/60 mt-2">email@anda.com</p>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-medium text-white/75 mb-1 ml-2">Nama Panggilan Baru</label>
+          <input type="text" id="profile-name-input" required maxlength="32" placeholder="Masukkan nama panggilan Anda" class="w-full px-4 py-3 rounded-2xl vision-pill-input text-sm text-white placeholder-white/40 focus:outline-none focus:border-white/45 transition-all" />
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-medium text-white/75 mb-1 ml-2">Kategori Lingkaran</label>
+          <select id="profile-circle-input" class="w-full px-4 py-3 rounded-2xl vision-pill-input text-sm text-white focus:outline-none focus:border-white/45 transition-all bg-stone-800/80">
+            <option value="Keluarga">Keluarga</option>
+            <option value="Teman Dekat">Teman Dekat</option>
+            <option value="Rekan Kerja">Rekan Kerja</option>
+          </select>
+        </div>
+
+        <div class="flex items-center gap-2 pt-2">
+          <button type="button" onclick="closeProfileModal()" class="flex-1 py-3 rounded-full vision-glass-btn text-xs font-semibold text-white">Batal</button>
+          <button type="submit" class="flex-1 py-3 rounded-full bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-semibold shadow-lg transition-all">Simpan Nama</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
   <!-- MODAL SETUP FIREBASE & SECURITY RULES                                 -->
   <!-- ===================================================================== -->
   <div id="setup-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
@@ -640,6 +681,7 @@
       getDatabase,
       ref,
       set,
+      update,
       push,
       onValue,
       remove,
@@ -892,7 +934,11 @@
       document.getElementById("auth-screen").classList.add("hidden");
       document.getElementById("app-container").classList.remove("hidden");
 
-      document.getElementById("rail-my-avatar").textContent = getInitials(currentUser.displayName);
+      const initials = getInitials(currentUser.displayName);
+      document.getElementById("rail-my-avatar").textContent = initials;
+      const mobileAvatar = document.getElementById("mobile-my-avatar");
+      if (mobileAvatar) mobileAvatar.textContent = initials;
+
       const dot = document.getElementById("connection-dot");
       dot.className = isFirebaseReady
         ? "w-2 h-2 rounded-full bg-emerald-400 animate-pulse"
@@ -900,6 +946,54 @@
 
       renderContactList();
     }
+
+    // =========================================================================
+    // EDIT NAMA & PROFIL PENGGUNA
+    // =========================================================================
+    window.openProfileModal = () => {
+      if (!currentUser) return;
+      document.getElementById("profile-modal-avatar").textContent = getInitials(currentUser.displayName);
+      document.getElementById("profile-modal-email").textContent = currentUser.email || "";
+      document.getElementById("profile-name-input").value = currentUser.displayName || "";
+      document.getElementById("profile-circle-input").value = currentUser.circle || "Keluarga";
+      document.getElementById("profile-modal").classList.remove("hidden");
+    };
+
+    window.closeProfileModal = () => {
+      document.getElementById("profile-modal").classList.add("hidden");
+    };
+
+    window.handleSaveProfile = async (e) => {
+      e.preventDefault();
+      if (!currentUser) return;
+
+      const newName = document.getElementById("profile-name-input").value.trim();
+      const newCircle = document.getElementById("profile-circle-input").value;
+      if (!newName) return;
+
+      try {
+        if (isFirebaseReady && auth && auth.currentUser) {
+          await updateProfile(auth.currentUser, { displayName: newName });
+          await update(ref(db, `users/${currentUser.uid}`), {
+            name: newName,
+            circle: newCircle
+          });
+        }
+
+        currentUser.displayName = newName;
+        currentUser.circle = newCircle;
+
+        const initials = getInitials(newName);
+        document.getElementById("rail-my-avatar").textContent = initials;
+        const mobileAvatar = document.getElementById("mobile-my-avatar");
+        if (mobileAvatar) mobileAvatar.textContent = initials;
+
+        closeProfileModal();
+        showToast(`Nama berhasil diubah menjadi "${newName}"`, "success");
+      } catch (err) {
+        showToast("Gagal memperbarui profil: " + err.message, "error");
+      }
+    };
 
     // =========================================================================
     // NAVIGASI RAIL & DAFTAR KONTAK
