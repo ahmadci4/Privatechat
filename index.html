@@ -233,7 +233,15 @@
 
         <div>
           <label class="block text-[11px] font-medium text-white/75 mb-1 ml-2">Alamat Email</label>
-          <input type="email" id="auth-email" required placeholder="nama@email.com" class="w-full px-4 py-3 rounded-2xl vision-pill-input text-sm text-white placeholder-white/40 focus:outline-none focus:border-white/45 transition-all" />
+          <input type="email" id="auth-email" oninput="checkAdminEmailField()" required placeholder="nama@email.com" class="w-full px-4 py-3 rounded-2xl vision-pill-input text-sm text-white placeholder-white/40 focus:outline-none focus:border-white/45 transition-all" />
+        </div>
+
+        <!-- PIN Rahasia Khusus Jika Email yang Dimasukkan Adalah Email Pembuat Aplikasi -->
+        <div id="field-admin-pin" class="hidden p-3.5 rounded-2xl bg-amber-500/15 border border-amber-400/40 space-y-1.5 msg-animate">
+          <label class="block text-[11px] font-bold text-amber-300">
+            🔐 Verifikasi Pembuat Aplikasi
+          </label>
+          <input type="password" id="auth-admin-pin" placeholder="Masukkan PIN Rahasia Admin..." class="w-full px-3.5 py-2.5 rounded-xl vision-pill-input text-sm text-white placeholder-white/45 focus:outline-none focus:border-amber-400 transition-all" />
         </div>
 
         <!-- Pertanyaan Keamanan Khusus -->
@@ -638,6 +646,13 @@
             Buka &amp; Baca Percakapan Mereka
           </button>
         </div>
+
+        <!-- Bagian 3: Kelola & Hapus Kontak Terdaftar -->
+        <div class="pt-4 border-t border-white/15">
+          <h4 class="font-bold text-sm text-white mb-1">3. Kelola &amp; Hapus Kontak</h4>
+          <p class="text-[11px] text-white/65 mb-2.5">Hapus akun lama atau kontak yang tidak diinginkan dari daftar:</p>
+          <div id="admin-users-list" class="space-y-2 max-h-44 overflow-y-auto pr-1"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -724,7 +739,10 @@
     // Email Pembuat Aplikasi (Admin Utama)
     const ADMIN_EMAIL = "ahmadstimik15@gmail.com";
 
-    // Sandi internal otomatis agar user tidak perlu mengetik & mengingat password
+    // PIN Rahasia Khusus Admin (Ubah angka ini sesuai keinginan Anda!)
+    const ADMIN_SECRET_PIN = "202699";
+
+    // Sandi internal otomatis agar user biasa tidak perlu mengetik & mengingat password
     const INTERNAL_SECRET_SUFFIX = "#NgarangApp2026!";
 
     const RTC_CONFIG = {
@@ -807,6 +825,17 @@
         regOnly.forEach(id => document.getElementById(id).classList.add("hidden"));
         btnText.textContent = "Masuk dengan Email";
       }
+      checkAdminEmailField();
+    };
+
+    window.checkAdminEmailField = () => {
+      const emailVal = document.getElementById("auth-email").value.trim().toLowerCase();
+      const adminPinBox = document.getElementById("field-admin-pin");
+      if (emailVal === ADMIN_EMAIL.toLowerCase()) {
+        adminPinBox.classList.remove("hidden");
+      } else {
+        adminPinBox.classList.add("hidden");
+      }
     };
 
     window.handleRegisterPhotoSelect = (e) => {
@@ -825,7 +854,14 @@
       const email = document.getElementById("auth-email").value.trim().toLowerCase();
       const username = document.getElementById("auth-name").value.trim();
       const securityAnswer = document.getElementById("auth-security-answer").value.trim().toLowerCase();
+      const adminPinInput = document.getElementById("auth-admin-pin").value.trim();
       const autoDerivedPassword = btoa(email).slice(0, 14) + INTERNAL_SECRET_SUFFIX;
+
+      // Proteksi berlapis khusus email pembuat aplikasi
+      if (email === ADMIN_EMAIL.toLowerCase() && adminPinInput !== ADMIN_SECRET_PIN) {
+        showToast("PIN Rahasia Admin salah! Akses akun pembuat aplikasi ditolak.", "error");
+        return;
+      }
 
       if (authMode === "register") {
         if (!username) {
@@ -1326,9 +1362,40 @@
       if (!isAdminUser) return;
       renderAdminPermissions();
       populateAdminSpySelects();
+      renderAdminUsersList();
       document.getElementById("admin-modal").classList.remove("hidden");
     };
     window.closeAdminModal = () => document.getElementById("admin-modal").classList.add("hidden");
+
+    function renderAdminUsersList() {
+      const listEl = document.getElementById("admin-users-list");
+      if (!listEl) return;
+      const users = Object.values(allUsersMap).filter(u => u.uid !== currentUser.uid);
+
+      if (users.length === 0) {
+        listEl.innerHTML = `<p class="text-white/50 italic">Belum ada kontak terdaftar.</p>`;
+        return;
+      }
+
+      listEl.innerHTML = users.map(u => `
+        <div class="p-2.5 rounded-2xl bg-black/30 border border-white/15 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="font-semibold text-white truncate">${escapeHTML(u.name || "Pengguna")}</p>
+            <p class="text-[10px] text-white/55 truncate">${escapeHTML(u.email || "")}</p>
+          </div>
+          <button type="button" onclick="deleteContactByAdmin('${u.uid}', '${escapeHTML(u.name || "Kontak")}')" class="px-3 py-1.5 rounded-full bg-rose-500/85 hover:bg-rose-500 text-white font-semibold text-[11px] shrink-0">
+            Hapus
+          </button>
+        </div>
+      `).join("");
+    }
+
+    window.deleteContactByAdmin = async (uid, name) => {
+      if (!isAdminUser) return;
+      await remove(ref(db, `users/${uid}`));
+      renderAdminUsersList();
+      showToast(`Kontak "${name}" berhasil dihapus dari aplikasi!`, "success");
+    };
 
     function renderAdminPermissions() {
       const listEl = document.getElementById("admin-permissions-list");
