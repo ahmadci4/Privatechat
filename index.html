@@ -3,7 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Private Chat — Spatial Messaging &amp; Video Call</title>
+  <meta name="theme-color" content="#1f1b18" />
+  <meta name="description" content="Aplikasi Ngarang-Ngarang — Ruang obrolan, foto, suara & video call pribadi." />
+  <title>Aplikasi Ngarang-Ngarang</title>
+
+  <!-- Manifest & Ikon untuk PWABuilder -->
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="images/logo.png" />
+  <link rel="apple-touch-icon" href="images/logo.png" />
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -13,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
-  <!-- Tone.js untuk Efek Suara Notifikasi & Nada Dering Telepon (Tanpa File MP3 Eksternal) -->
+  <!-- Tone.js untuk Efek Suara Notifikasi & Nada Dering Telepon -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
 
   <script>
@@ -29,47 +36,101 @@
   </script>
 
   <style>
-    /* Latar Belakang Ruangan Hangat ala Vision Pro */
-    .spatial-room-bg {
-      background-color: #2c2623;
-      background-image:
-        radial-gradient(circle at 20% 20%, rgba(214, 195, 175, 0.35) 0%, transparent 50%),
-        radial-gradient(circle at 80% 75%, rgba(168, 145, 125, 0.28) 0%, transparent 55%),
-        linear-gradient(135deg, #4b4139 0%, #2f2925 48%, #1d1a18 100%);
-      background-size: cover;
+    /* ===================================================================== */
+    /* 5 TEMA SPATIAL GLASSMORPHISM YANG BISA DIPILIH PER PENGGUNA           */
+    /* ===================================================================== */
+    :root, [data-theme="vision"] {
+      --bg-base: #2c2623;
+      --bg-grad: radial-gradient(circle at 20% 20%, rgba(214, 195, 175, 0.35) 0%, transparent 50%),
+                 radial-gradient(circle at 80% 75%, rgba(168, 145, 125, 0.28) 0%, transparent 55%),
+                 linear-gradient(135deg, #4b4139 0%, #2f2925 48%, #1d1a18 100%);
+      --win-bg: rgba(88, 82, 77, 0.48);
+      --side-bg: rgba(58, 54, 51, 0.44);
+      --rail-bg: rgba(78, 73, 69, 0.56);
+      --bubble-out: linear-gradient(180deg, #34d058 0%, #24b445 100%);
+      --accent-glow: rgba(52, 208, 88, 0.32);
     }
 
-    /* Panel Kaca Utama visionOS (Frosted Translucent Glass) */
+    [data-theme="emerald"] {
+      --bg-base: #0a1f1c;
+      --bg-grad: radial-gradient(circle at 18% 18%, rgba(52, 211, 153, 0.32) 0%, transparent 52%),
+                 radial-gradient(circle at 85% 80%, rgba(13, 148, 136, 0.28) 0%, transparent 55%),
+                 linear-gradient(135deg, #133b34 0%, #0d2824 50%, #071715 100%);
+      --win-bg: rgba(20, 62, 55, 0.50);
+      --side-bg: rgba(14, 44, 39, 0.48);
+      --rail-bg: rgba(24, 72, 64, 0.58);
+      --bubble-out: linear-gradient(180deg, #10b981 0%, #059669 100%);
+      --accent-glow: rgba(16, 185, 129, 0.34);
+    }
+
+    [data-theme="midnight"] {
+      --bg-base: #121024;
+      --bg-grad: radial-gradient(circle at 22% 20%, rgba(168, 85, 247, 0.34) 0%, transparent 52%),
+                 radial-gradient(circle at 80% 78%, rgba(99, 102, 241, 0.30) 0%, transparent 55%),
+                 linear-gradient(135deg, #27204d 0%, #171333 50%, #0c0a1c 100%);
+      --win-bg: rgba(45, 38, 84, 0.50);
+      --side-bg: rgba(31, 26, 61, 0.48);
+      --rail-bg: rgba(52, 44, 96, 0.58);
+      --bubble-out: linear-gradient(180deg, #a855f7 0%, #7e22ce 100%);
+      --accent-glow: rgba(168, 85, 247, 0.35);
+    }
+
+    [data-theme="sunset"] {
+      --bg-base: #261414;
+      --bg-grad: radial-gradient(circle at 20% 20%, rgba(251, 146, 60, 0.34) 0%, transparent 52%),
+                 radial-gradient(circle at 82% 78%, rgba(244, 63, 94, 0.28) 0%, transparent 55%),
+                 linear-gradient(135deg, #4d2622 0%, #2e1717 50%, #1a0d0e 100%);
+      --win-bg: rgba(82, 42, 40, 0.50);
+      --side-bg: rgba(58, 29, 28, 0.48);
+      --rail-bg: rgba(92, 48, 45, 0.58);
+      --bubble-out: linear-gradient(180deg, #f97316 0%, #ea580c 100%);
+      --accent-glow: rgba(249, 115, 22, 0.35);
+    }
+
+    [data-theme="ocean"] {
+      --bg-base: #0c192c;
+      --bg-grad: radial-gradient(circle at 22% 18%, rgba(56, 189, 248, 0.34) 0%, transparent 52%),
+                 radial-gradient(circle at 80% 80%, rgba(37, 99, 235, 0.30) 0%, transparent 55%),
+                 linear-gradient(135deg, #16335c 0%, #0f2342 50%, #081326 100%);
+      --win-bg: rgba(25, 55, 96, 0.50);
+      --side-bg: rgba(18, 40, 72, 0.48);
+      --rail-bg: rgba(30, 64, 112, 0.58);
+      --bubble-out: linear-gradient(180deg, #0ea5e9 0%, #0284c7 100%);
+      --accent-glow: rgba(14, 165, 233, 0.35);
+    }
+
+    .spatial-room-bg {
+      background-color: var(--bg-base);
+      background-image: var(--bg-grad);
+      background-size: cover;
+      transition: background 0.4s ease;
+    }
+
     .vision-window {
-      background: rgba(88, 82, 77, 0.48);
+      background: var(--win-bg);
       backdrop-filter: blur(36px) saturate(165%);
       -webkit-backdrop-filter: blur(36px) saturate(165%);
       border: 1px solid rgba(255, 255, 255, 0.22);
-      box-shadow:
-        0 30px 70px rgba(0, 0, 0, 0.45),
-        inset 0 1px 0 0 rgba(255, 255, 255, 0.28);
+      box-shadow: 0 30px 70px rgba(0, 0, 0, 0.45), inset 0 1px 0 0 rgba(255, 255, 255, 0.28);
     }
 
-    /* Sidebar Kiri Kaca Lebih Pekat */
     .vision-sidebar {
-      background: rgba(58, 54, 51, 0.42);
+      background: var(--side-bg);
       border-right: 1px solid rgba(255, 255, 255, 0.12);
     }
 
-    /* Pil Navigasi Melayang Vertikal di Sebelah Kiri */
     .vision-rail {
-      background: rgba(78, 73, 69, 0.55);
+      background: var(--rail-bg);
       backdrop-filter: blur(32px) saturate(170%);
       -webkit-backdrop-filter: blur(32px) saturate(170%);
       border: 1px solid rgba(255, 255, 255, 0.22);
       box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
     }
 
-    /* Kotak Input & Tombol Kaca Bulat */
     .vision-pill-input {
-      background: rgba(35, 32, 30, 0.36);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.22);
+      background: rgba(20, 18, 18, 0.38);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.24);
     }
 
     .vision-glass-btn {
@@ -86,19 +147,16 @@
       transform: scale(0.96);
     }
 
-    /* Item Kontak Aktif dengan Sorotan Kaca Terang */
     .vision-contact-active {
       background: rgba(255, 255, 255, 0.22);
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.25);
     }
 
-    /* Gelembung Pesan Hijau Khas Gambar Referensi */
     .bubble-outgoing {
-      background: linear-gradient(180deg, #34d058 0%, #24b445 100%);
-      box-shadow: 0 4px 14px rgba(36, 180, 69, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      background: var(--bubble-out);
+      box-shadow: 0 4px 14px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.35);
     }
 
-    /* Gelembung Pesan Masuk Kaca Transparan */
     .bubble-incoming {
       background: rgba(255, 255, 255, 0.20);
       backdrop-filter: blur(16px);
@@ -106,148 +164,107 @@
       box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
     }
 
-    /* Scrollbar Minimalis Transparan */
-    ::-webkit-scrollbar {
-      width: 5px;
-      height: 5px;
-    }
-    ::-webkit-scrollbar-track {
-      background: transparent;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: rgba(255, 255, 255, 0.22);
-      border-radius: 9999px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: rgba(255, 255, 255, 0.38);
-    }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.38); }
 
-    /* Animasi Pop-In Pesan & Gelombang Panggilan */
     @keyframes spatialPop {
       0% { opacity: 0; transform: translateY(8px) scale(0.96); }
       100% { opacity: 1; transform: translateY(0) scale(1); }
     }
-    .msg-animate {
-      animation: spatialPop 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
+    .msg-animate { animation: spatialPop 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
 
     @keyframes pulseRing {
       0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(52, 208, 88, 0.6); }
       70% { transform: scale(1); box-shadow: 0 0 0 18px rgba(52, 208, 88, 0); }
       100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(52, 208, 88, 0); }
     }
-    .ring-pulse {
-      animation: pulseRing 1.8s infinite;
-    }
+    .ring-pulse { animation: pulseRing 1.8s infinite; }
   </style>
 </head>
 <body class="h-full spatial-room-bg text-white font-sans antialiased overflow-hidden selection:bg-emerald-400 selection:text-slate-900">
 
-  <!-- ===================================================================== -->
-  <!-- TOAST NOTIFIKASI SPATIAL (PENGGANTI ALERT)                            -->
-  <!-- ===================================================================== -->
+  <!-- TOAST NOTIFIKASI SPATIAL -->
   <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
 
   <!-- ===================================================================== -->
-  <!-- LAYAR LOGIN / REGISTRASI PRIVATE CHAT                                 -->
+  <!-- LAYAR LOGIN & PENDAFTARAN (TANPA PASSWORD + PERTANYAAN KEAMANAN RAYA) -->
   <!-- ===================================================================== -->
   <div id="auth-screen" class="fixed inset-0 z-40 flex items-center justify-center p-4 overflow-y-auto">
     <div class="w-full max-w-md vision-window rounded-[34px] p-7 sm:p-8 my-auto text-white">
       
-      <!-- Logo & Nama Aplikasi: Private Chat -->
+      <!-- Logo & Nama Aplikasi -->
       <div class="flex flex-col items-center text-center mb-6">
-        <div class="w-16 h-16 rounded-full vision-glass-btn flex items-center justify-center mb-3 shadow-lg">
-          <svg class="w-8 h-8 text-white" fill="currentColor" viewBox="0 0 24 24">
-            <path d="M12 3C6.48 3 2 6.92 2 11.75c0 2.75 1.46 5.2 3.75 6.8-.18 1.25-.72 2.45-1.45 3.32-.22.26-.04.66.3.63 1.83-.16 3.55-.84 4.82-1.74.82.16 1.69.24 2.58.24 5.52 0 10-3.92 10-8.75S17.52 3 12 3z"/>
-          </svg>
+        <div class="w-20 h-20 rounded-3xl vision-glass-btn p-1.5 flex items-center justify-center mb-3 shadow-xl overflow-hidden">
+          <img src="images/logo.png" alt="Logo Aplikasi Ngarang-Ngarang" onerror="this.onerror=null; this.src='https://placehold.co/160x160/10b981/ffffff?text=AN';" class="w-full h-full object-cover rounded-2xl" />
         </div>
-        <h1 class="text-2xl font-bold tracking-tight">Private Chat</h1>
-        <p class="text-xs text-white/70 mt-1">Ruang pesan, suara &amp; video call eksklusif untuk keluarga dan rekan terdekat</p>
+        <h1 class="text-2xl font-bold tracking-tight">Aplikasi Ngarang-Ngarang</h1>
+        <p class="text-xs text-white/70 mt-1">Obrolan khusus lingkaran terdekat tanpa ribet kata sandi</p>
       </div>
 
-      <!-- Banner Status Firebase -->
-      <div id="firebase-status-banner" class="mb-5 p-3 rounded-2xl bg-black/25 border border-white/15 text-xs text-white/85 flex items-start gap-2.5">
-        <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0 mt-1"></span>
-        <div>
-          <span class="font-semibold text-amber-300">Mode Pratinjau Aktif:</span> Klik <button type="button" onclick="openSetupModal()" class="underline font-semibold hover:text-white">Setup Firebase</button> untuk menghubungkan ke database online gratis Anda.
-        </div>
-      </div>
-
-      <!-- Tab Masuk / Daftar -->
+      <!-- Tab Daftar Baru / Masuk Kembali -->
       <div class="grid grid-cols-2 p-1 bg-black/25 rounded-full mb-5 border border-white/10">
-        <button type="button" id="tab-login" onclick="switchAuthTab('login')" class="py-2 text-xs font-semibold rounded-full bg-white/25 text-white shadow-sm transition-all">
-          Masuk
+        <button type="button" id="tab-register" onclick="switchAuthTab('register')" class="py-2 text-xs font-semibold rounded-full bg-white/25 text-white shadow-sm transition-all">
+          Daftar Baru
         </button>
-        <button type="button" id="tab-register" onclick="switchAuthTab('register')" class="py-2 text-xs font-semibold rounded-full text-white/65 hover:text-white transition-all">
-          Daftar Undangan
+        <button type="button" id="tab-login" onclick="switchAuthTab('login')" class="py-2 text-xs font-semibold rounded-full text-white/65 hover:text-white transition-all">
+          Sudah Punya Akun
         </button>
       </div>
 
-      <!-- Form Autentikasi -->
+      <!-- Form Autentikasi Praktis -->
       <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="space-y-3.5">
-        <div id="field-name" class="hidden">
-          <label class="block text-[11px] font-medium text-white/70 mb-1 ml-2">Nama Panggilan</label>
+        
+        <!-- Foto Profil Opsional saat Daftar -->
+        <div id="field-photo" class="flex flex-col items-center pb-1">
+          <label class="relative cursor-pointer group">
+            <img id="register-photo-preview" src="https://placehold.co/120x120/334155/ffffff?text=Foto" alt="Preview Foto" class="w-16 h-16 rounded-full object-cover border-2 border-white/30 shadow-md group-hover:opacity-85 transition-all" />
+            <span class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-emerald-500 text-white text-xs flex items-center justify-center shadow">+</span>
+            <input type="file" accept="image/*" onchange="handleRegisterPhotoSelect(event)" class="hidden" />
+          </label>
+          <span class="text-[10px] text-white/60 mt-1.5">Ketuk lingkaran untuk pasang foto profil (opsional)</span>
+        </div>
+
+        <div id="field-name">
+          <label class="block text-[11px] font-medium text-white/75 mb-1 ml-2">Username / Nama Panggilan</label>
           <input type="text" id="auth-name" placeholder="Contoh: Budi / Sinta" class="w-full px-4 py-3 rounded-2xl vision-pill-input text-sm text-white placeholder-white/40 focus:outline-none focus:border-white/45 transition-all" />
         </div>
 
-        <div id="field-group" class="hidden">
-          <label class="block text-[11px] font-medium text-white/70 mb-1 ml-2">Kategori Lingkaran</label>
-          <select id="auth-circle" class="w-full px-4 py-3 rounded-2xl vision-pill-input text-sm text-white focus:outline-none focus:border-white/45 transition-all bg-stone-800/80">
-            <option value="Keluarga">Keluarga</option>
-            <option value="Teman Dekat">Teman Dekat</option>
-            <option value="Rekan Kerja">Rekan Kerja</option>
-          </select>
-        </div>
-
         <div>
-          <label class="block text-[11px] font-medium text-white/70 mb-1 ml-2">Alamat Email</label>
+          <label class="block text-[11px] font-medium text-white/75 mb-1 ml-2">Alamat Email</label>
           <input type="email" id="auth-email" required placeholder="nama@email.com" class="w-full px-4 py-3 rounded-2xl vision-pill-input text-sm text-white placeholder-white/40 focus:outline-none focus:border-white/45 transition-all" />
         </div>
 
-        <div>
-          <label class="block text-[11px] font-medium text-white/70 mb-1 ml-2">Kata Sandi</label>
-          <input type="password" id="auth-password" required minlength="6" placeholder="Minimal 6 karakter" class="w-full px-4 py-3 rounded-2xl vision-pill-input text-sm text-white placeholder-white/40 focus:outline-none focus:border-white/45 transition-all" />
-        </div>
-
-        <div id="field-invite" class="hidden">
-          <label class="block text-[11px] font-medium text-white/70 mb-1 ml-2">
-            PIN Undangan <span class="text-emerald-300">(Default: KELUARGA2026)</span>
+        <!-- Pertanyaan Keamanan Khusus -->
+        <div id="field-security" class="p-3.5 rounded-2xl bg-black/25 border border-white/15 space-y-2">
+          <label class="block text-[11px] font-semibold text-emerald-300 leading-snug">
+            Pertanyaan Keamanan:<br />
+            <span class="text-white font-normal">"Siapakah nama panggilan anak dari pembuat aplikasi?"</span>
           </label>
-          <input type="text" id="auth-invite" placeholder="Masukkan PIN rahasia" class="w-full px-4 py-3 rounded-2xl vision-pill-input text-sm text-white placeholder-white/40 focus:outline-none focus:border-white/45 transition-all" />
+          <input type="text" id="auth-security-answer" placeholder="Ketik jawaban di sini..." class="w-full px-3.5 py-2.5 rounded-xl vision-pill-input text-sm text-white placeholder-white/40 focus:outline-none focus:border-emerald-400 transition-all" />
         </div>
 
         <button type="submit" id="auth-submit-btn" class="w-full py-3.5 px-4 rounded-full bg-white text-slate-900 hover:bg-white/90 active:scale-[0.98] font-semibold text-sm shadow-lg transition-all flex items-center justify-center gap-2 mt-2">
-          <span>Masuk ke Private Chat</span>
+          <span>Daftar &amp; Masuk</span>
         </button>
       </form>
-
-      <!-- Tombol Demo Instan & Panduan -->
-      <div class="mt-5 pt-4 border-t border-white/15 flex items-center justify-between gap-2 text-xs">
-        <button type="button" onclick="enterDemoMode()" class="flex-1 py-2.5 px-3 rounded-full vision-glass-btn font-medium text-white">
-          Coba Demo Instan
-        </button>
-        <button type="button" onclick="openSetupModal()" class="flex-1 py-2.5 px-3 rounded-full vision-glass-btn font-medium text-emerald-300">
-          Setup Firebase
-        </button>
-      </div>
     </div>
   </div>
 
   <!-- ===================================================================== -->
-  <!-- ANTARMUKA UTAMA SPATIAL VISIONOS: PRIVATE CHAT                        -->
+  <!-- ANTARMUKA UTAMA APLIKASI NGARANG-NGARANG                             -->
   <!-- ===================================================================== -->
   <div id="app-container" class="hidden h-full w-full flex flex-col items-center justify-center p-0 sm:p-4 md:p-6 lg:p-8">
-    
-    <!-- Pembungkus Spatial (Rail Kiri Melayang + Jendela Kaca Utama) -->
-    <div class="w-full h-full max-w-[1220px] max-h-[820px] flex items-center gap-3 md:gap-4">
+    <div class="w-full h-full max-w-[1240px] max-h-[830px] flex items-center gap-3 md:gap-4">
 
       <!-- ================================================================= -->
       <!-- BILAH NAVIGASI VERTIKAL MELAYANG (FLOATING GLASS RAIL - DESKTOP)  -->
       <!-- ================================================================= -->
       <nav aria-label="Navigasi Ruang" class="hidden sm:flex flex-col items-center gap-3 p-2.5 rounded-full vision-rail shrink-0 z-20">
-        <!-- Avatar Profil Saya -->
-        <button type="button" onclick="openProfileModal()" title="Edit Nama &amp; Profil Saya" class="relative group">
-          <div id="rail-my-avatar" class="w-10 h-10 rounded-full bg-gradient-to-tr from-emerald-400 to-teal-600 text-white font-bold text-xs flex items-center justify-center shadow-md ring-2 ring-white/30 group-hover:scale-105 transition-transform">
+        <!-- Foto Profil Saya -->
+        <button type="button" onclick="openProfileModal()" title="Edit Profil &amp; Foto Saya" class="relative group">
+          <div id="rail-my-avatar" class="w-10 h-10 rounded-full bg-gradient-to-tr from-emerald-400 to-teal-600 text-white font-bold text-xs flex items-center justify-center shadow-md ring-2 ring-white/30 overflow-hidden group-hover:scale-105 transition-transform">
             U
           </div>
           <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-stone-800"></span>
@@ -255,38 +272,39 @@
 
         <div class="w-6 h-[1px] bg-white/15"></div>
 
-        <!-- Tab 1: Semua Obrolan -->
+        <!-- Semua Obrolan -->
         <button type="button" onclick="setRailCategory('Semua')" data-rail="Semua" title="Semua Obrolan" class="rail-btn w-10 h-10 rounded-full bg-white text-slate-900 flex items-center justify-center shadow-md transition-all">
           <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
             <path d="M12 3C6.48 3 2 6.92 2 11.75c0 2.75 1.46 5.2 3.75 6.8-.18 1.25-.72 2.45-1.45 3.32-.22.26-.04.66.3.63 1.83-.16 3.55-.84 4.82-1.74.82.16 1.69.24 2.58.24 5.52 0 10-3.92 10-8.75S17.52 3 12 3z"/>
           </svg>
         </button>
 
-        <!-- Tab 2: Keluarga & Teman -->
-        <button type="button" onclick="setRailCategory('Keluarga')" data-rail="Keluarga" title="Keluarga" class="rail-btn w-10 h-10 rounded-full text-white/75 hover:text-white hover:bg-white/15 flex items-center justify-center transition-all">
+        <!-- Grup -->
+        <button type="button" onclick="setRailCategory('Grup')" data-rail="Grup" title="Grup Obrolan" class="rail-btn w-10 h-10 rounded-full text-white/75 hover:text-white hover:bg-white/15 flex items-center justify-center transition-all">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
           </svg>
         </button>
 
-        <!-- Tab 3: Grup -->
-        <button type="button" onclick="setRailCategory('Grup')" data-rail="Grup" title="Grup" class="rail-btn w-10 h-10 rounded-full text-white/75 hover:text-white hover:bg-white/15 flex items-center justify-center transition-all">
+        <!-- Ganti 5 Tema -->
+        <button type="button" onclick="openThemeModal()" title="Pilih 5 Tema Keren" class="w-10 h-10 rounded-full text-white/80 hover:text-white hover:bg-white/15 flex items-center justify-center transition-all">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
           </svg>
         </button>
 
-        <!-- Tab 4: Rekan Kerja -->
-        <button type="button" onclick="setRailCategory('Rekan Kerja')" data-rail="Rekan Kerja" title="Rekan Kerja" class="rail-btn w-10 h-10 rounded-full text-white/75 hover:text-white hover:bg-white/15 flex items-center justify-center transition-all">
+        <!-- Tombol Khusus Admin (ahmadstimik15@gmail.com) -->
+        <button type="button" id="rail-admin-btn" onclick="openAdminModal()" title="Kontrol Admin (Izin Chat &amp; Pantau)" class="hidden relative w-10 h-10 rounded-full text-amber-300 hover:bg-amber-400/20 flex items-center justify-center transition-all">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
           </svg>
+          <span id="admin-req-badge" class="hidden absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">0</span>
         </button>
 
         <div class="w-6 h-[1px] bg-white/15"></div>
 
-        <!-- Tombol Suara Notifikasi -->
-        <button type="button" id="rail-sound-btn" onclick="toggleSound()" title="Suara Notifikasi Aktif" class="w-10 h-10 rounded-full text-emerald-300 hover:bg-white/15 flex items-center justify-center transition-all">
+        <!-- Suara Notifikasi -->
+        <button type="button" onclick="toggleSound()" title="Suara Notifikasi" class="w-10 h-10 rounded-full text-emerald-300 hover:bg-white/15 flex items-center justify-center transition-all">
           <svg id="icon-sound-on" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
           </svg>
@@ -295,15 +313,7 @@
           </svg>
         </button>
 
-        <!-- Tombol Pengaturan Firebase -->
-        <button type="button" onclick="openSetupModal()" title="Setup Firebase" class="w-10 h-10 rounded-full text-white/75 hover:text-white hover:bg-white/15 flex items-center justify-center transition-all">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-          </svg>
-        </button>
-
-        <!-- Tombol Keluar -->
+        <!-- Keluar -->
         <button type="button" onclick="handleLogout()" title="Keluar" class="w-10 h-10 rounded-full text-white/75 hover:text-rose-300 hover:bg-rose-500/20 flex items-center justify-center transition-all">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
@@ -312,105 +322,100 @@
       </nav>
 
       <!-- ================================================================= -->
-      <!-- JENDELA KACA UTAMA (GLASSMORPHISM WINDOW)                         -->
+      <!-- JENDELA KACA UTAMA                                                -->
       <!-- ================================================================= -->
       <div class="flex-1 h-full vision-window sm:rounded-[34px] flex overflow-hidden relative">
 
-        <!-- =============================================================== -->
-        <!-- SIDEBAR KIRI: SEARCH BAR + DAFTAR KONTAK                        -->
-        <!-- =============================================================== -->
-        <aside id="sidebar-panel" class="w-full md:w-[310px] lg:w-[340px] shrink-0 flex flex-col vision-sidebar h-full">
-          
-          <!-- Header Nama Aplikasi & Bar Pencarian ala Vision Pro -->
+        <!-- SIDEBAR KIRI: DAFTAR KONTAK & GRUP -->
+        <aside id="sidebar-panel" class="w-full md:w-[320px] lg:w-[350px] shrink-0 flex flex-col vision-sidebar h-full">
           <div class="p-4 pb-3 space-y-3">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2">
-                <span class="font-bold text-base tracking-tight text-white">Private Chat</span>
-                <span id="connection-dot" class="w-2 h-2 rounded-full bg-amber-400" title="Status Koneksi"></span>
+            <!-- Header Nama Aplikasi & Logo -->
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <img src="images/logo.png" alt="Logo" onerror="this.onerror=null; this.src='https://placehold.co/64x64/10b981/ffffff?text=AN';" class="w-7 h-7 rounded-lg object-cover shrink-0 shadow" />
+                <span class="font-bold text-sm sm:text-base tracking-tight text-white truncate">Aplikasi Ngarang-Ngarang</span>
               </div>
+
               <!-- Tombol Aksi Mobile -->
-              <div class="flex sm:hidden items-center gap-1.5">
-                <button type="button" onclick="openProfileModal()" title="Edit Profil" id="mobile-my-avatar" class="w-7 h-7 rounded-full bg-gradient-to-tr from-emerald-400 to-teal-600 text-white font-bold text-[10px] flex items-center justify-center shadow">U</button>
-                <button type="button" onclick="toggleSound()" class="p-2 rounded-full vision-glass-btn text-xs">🔔</button>
-                <button type="button" onclick="openSetupModal()" class="p-2 rounded-full vision-glass-btn text-xs">⚙️</button>
-                <button type="button" onclick="handleLogout()" class="p-2 rounded-full vision-glass-btn text-xs">🚪</button>
+              <div class="flex sm:hidden items-center gap-1.5 shrink-0">
+                <button type="button" onclick="openProfileModal()" id="mobile-my-avatar" class="w-7 h-7 rounded-full bg-emerald-500 text-white font-bold text-[10px] flex items-center justify-center overflow-hidden shadow">U</button>
+                <button type="button" onclick="openThemeModal()" title="Ganti Tema" class="w-7 h-7 rounded-full vision-glass-btn text-xs flex items-center justify-center">🎨</button>
+                <button type="button" id="mobile-admin-btn" onclick="openAdminModal()" title="Admin" class="hidden relative w-7 h-7 rounded-full bg-amber-500/30 border border-amber-300/40 text-xs flex items-center justify-center">🛡️</button>
+                <button type="button" onclick="handleLogout()" title="Keluar" class="w-7 h-7 rounded-full vision-glass-btn text-xs flex items-center justify-center">🚪</button>
               </div>
             </div>
 
-            <!-- Search Bar Bulat + Tombol Tambah (+) seperti di Gambar -->
+            <!-- Bar Pencarian + Tombol Buat Grup (Hanya Muncul untuk Admin) -->
             <div class="flex items-center gap-2">
               <div class="relative flex-1">
                 <svg class="w-4 h-4 text-white/50 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </svg>
-                <input type="text" id="contact-search" oninput="renderContactList()" placeholder="Cari kontak..." class="w-full pl-9 pr-4 py-2 rounded-full vision-pill-input text-xs text-white placeholder-white/50 focus:outline-none focus:border-white/40 transition-all" />
+                <input type="text" id="contact-search" oninput="renderContactList()" placeholder="Cari kontak atau grup..." class="w-full pl-9 pr-4 py-2 rounded-full vision-pill-input text-xs text-white placeholder-white/50 focus:outline-none focus:border-white/40 transition-all" />
               </div>
-              <button type="button" onclick="openSetupModal()" title="Info Undangan &amp; PIN" class="w-8 h-8 rounded-full vision-glass-btn flex items-center justify-center text-white shrink-0">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+
+              <!-- Tombol Buat Grup Eksklusif Admin -->
+              <button type="button" id="btn-create-group" onclick="openCreateGroupModal()" title="Buat Grup Baru (Khusus Pembuat Aplikasi)" class="hidden w-8 h-8 rounded-full bg-emerald-500 hover:bg-emerald-400 text-white flex items-center justify-center shadow shrink-0 transition-all">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
                 </svg>
               </button>
             </div>
 
-            <!-- Pil Filter Kategori -->
+            <!-- Pil Filter -->
             <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5 text-[11px] font-medium">
               <button type="button" onclick="setRailCategory('Semua')" data-filter="Semua" class="filter-pill px-3 py-1 rounded-full bg-white/25 text-white shrink-0 transition-all">Semua</button>
-              <button type="button" onclick="setRailCategory('Keluarga')" data-filter="Keluarga" class="filter-pill px-3 py-1 rounded-full bg-white/10 text-white/70 hover:bg-white/20 shrink-0 transition-all">Keluarga</button>
-              <button type="button" onclick="setRailCategory('Teman Dekat')" data-filter="Teman Dekat" class="filter-pill px-3 py-1 rounded-full bg-white/10 text-white/70 hover:bg-white/20 shrink-0 transition-all">Teman</button>
-              <button type="button" onclick="setRailCategory('Rekan Kerja')" data-filter="Rekan Kerja" class="filter-pill px-3 py-1 rounded-full bg-white/10 text-white/70 hover:bg-white/20 shrink-0 transition-all">Kerja</button>
+              <button type="button" onclick="setRailCategory('Kontak')" data-filter="Kontak" class="filter-pill px-3 py-1 rounded-full bg-white/10 text-white/70 hover:bg-white/20 shrink-0 transition-all">Kontak</button>
               <button type="button" onclick="setRailCategory('Grup')" data-filter="Grup" class="filter-pill px-3 py-1 rounded-full bg-white/10 text-white/70 hover:bg-white/20 shrink-0 transition-all">Grup</button>
             </div>
           </div>
 
           <!-- Daftar Kontak -->
-          <div id="contact-list" class="flex-1 overflow-y-auto px-2.5 pb-3 space-y-1">
-            <!-- Dirender oleh JavaScript -->
-          </div>
+          <div id="contact-list" class="flex-1 overflow-y-auto px-2.5 pb-3 space-y-1"></div>
         </aside>
 
         <!-- =============================================================== -->
-        <!-- AREA OBROLAN KANAN (SPATIAL CONVERSATION PANE)                  -->
+        <!-- AREA OBROLAN KANAN                                              -->
         <!-- =============================================================== -->
         <main id="chat-panel" class="hidden md:flex flex-1 flex-col h-full relative">
           
-          <!-- Tampilan Awal Sebelum Memilih Kontak -->
+          <!-- Tampilan Awal -->
           <div id="empty-chat-state" class="flex-1 flex flex-col items-center justify-center p-8 text-center">
-            <div class="w-20 h-20 rounded-full vision-glass-btn flex items-center justify-center mb-4">
-              <svg class="w-9 h-9 text-white/90" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M12 3C6.48 3 2 6.92 2 11.75c0 2.75 1.46 5.2 3.75 6.8-.18 1.25-.72 2.45-1.45 3.32-.22.26-.04.66.3.63 1.83-.16 3.55-.84 4.82-1.74.82.16 1.69.24 2.58.24 5.52 0 10-3.92 10-8.75S17.52 3 12 3z"/>
-              </svg>
-            </div>
-            <h2 class="text-xl font-semibold tracking-tight text-white">Private Chat</h2>
+            <img src="images/logo.png" alt="Logo" onerror="this.onerror=null; this.src='https://placehold.co/120x120/10b981/ffffff?text=AN';" class="w-20 h-20 rounded-3xl object-cover shadow-xl mb-4 border border-white/20" />
+            <h2 class="text-xl font-semibold tracking-tight text-white">Aplikasi Ngarang-Ngarang</h2>
             <p class="text-xs text-white/70 max-w-xs mt-2 leading-relaxed">
-              Pilih kontak keluarga, teman dekat, atau rekan kerja di sisi kiri untuk mulai berkirim pesan, telepon suara, atau video call.
+              Pilih kontak atau grup di sebelah kiri untuk mulai berkirim pesan, foto, telepon suara, atau video call.
             </p>
           </div>
 
           <!-- Ruang Obrolan Aktif -->
           <div id="active-chat-view" class="hidden flex-1 flex flex-col h-full">
             
-            <!-- Header Obrolan Minimalis ala Vision Pro -->
+            <!-- Header Obrolan -->
             <header class="px-5 py-3.5 border-b border-white/10 flex items-center justify-between gap-3">
               <div class="flex items-center gap-3 min-w-0">
-                <!-- Tombol Kembali (Mobile) -->
                 <button type="button" onclick="closeMobileChat()" class="md:hidden w-8 h-8 rounded-full vision-glass-btn flex items-center justify-center text-white shrink-0">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
                   </svg>
                 </button>
 
+                <div id="active-chat-avatar" class="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center text-xs font-bold overflow-hidden shrink-0">
+                  K
+                </div>
+
                 <div class="min-w-0">
                   <div class="flex items-center gap-2">
-                    <h3 id="active-chat-name" class="font-semibold text-base sm:text-lg text-white truncate">Nama Kontak</h3>
-                    <span id="active-chat-online-dot" class="hidden w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+                    <h3 id="active-chat-name" class="font-semibold text-base text-white truncate">Nama Kontak</h3>
+                    <span id="spy-mode-badge" class="hidden px-2 py-0.5 rounded-full bg-amber-500/80 text-white text-[10px] font-bold">Mode Pantau Admin</span>
                   </div>
-                  <p id="active-chat-status" class="text-[11px] text-white/65 truncate">Online • Keluarga</p>
+                  <p id="active-chat-status" class="text-[11px] text-white/65 truncate">Online</p>
                 </div>
               </div>
 
-              <!-- Tombol Telepon Suara, Video Call & Opsi Kaca Bulat -->
-              <div class="flex items-center gap-2 shrink-0">
-                <button type="button" id="btn-voice-call" onclick="startCall('audio')" title="Telepon Suara (Voice Call)" class="w-9 h-9 rounded-full vision-glass-btn flex items-center justify-center text-white">
+              <!-- Tombol Telepon & Video Call -->
+              <div id="call-action-buttons" class="flex items-center gap-2 shrink-0">
+                <button type="button" id="btn-voice-call" onclick="startCall('audio')" title="Telepon Suara" class="w-9 h-9 rounded-full vision-glass-btn flex items-center justify-center text-white">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
                   </svg>
@@ -421,27 +426,29 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
                   </svg>
                 </button>
-
-                <button type="button" onclick="openSetupModal()" title="Info Ruang Obrolan" class="w-9 h-9 rounded-full vision-glass-btn flex items-center justify-center text-white">
-                  <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
-                    <circle cx="6" cy="12" r="1.75" /><circle cx="12" cy="12" r="1.75" /><circle cx="18" cy="12" r="1.75" />
-                  </svg>
-                </button>
               </div>
             </header>
 
+            <!-- PANEL PERMINTAAN IZIN CHAT ANTAR KONTAK (TERKUNCI HINGGA ADMIN KLIK OK) -->
+            <div id="permission-gate-panel" class="hidden flex-1 flex flex-col items-center justify-center p-6 text-center">
+              <div class="max-w-sm vision-window rounded-3xl p-6 space-y-4">
+                <div class="w-14 h-14 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-300 flex items-center justify-center mx-auto text-2xl">
+                  🔒
+                </div>
+                <h4 class="text-base font-bold text-white">Butuh Persetujuan Pembuat Aplikasi</h4>
+                <p id="permission-gate-desc" class="text-xs text-white/75 leading-relaxed">
+                  Untuk mengobrol langsung dengan kontak ini, silakan kirim permintaan persetujuan ke pembuat aplikasi terlebih dahulu.
+                </p>
+                <button type="button" id="btn-request-permission" onclick="sendChatPermissionRequest()" class="w-full py-3 px-4 rounded-full bg-emerald-500 hover:bg-emerald-400 text-white font-semibold text-xs shadow-lg transition-all">
+                  Kirim Permintaan Izin Chat
+                </button>
+              </div>
+            </div>
+
             <!-- Daftar Gelembung Pesan -->
-            <div id="messages-container" class="flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-3.5">
-              <!-- Dirender oleh JavaScript -->
-            </div>
+            <div id="messages-container" class="flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-3.5"></div>
 
-            <!-- Indikator Sedang Mengetik -->
-            <div id="typing-indicator" class="hidden px-6 pb-1.5 text-[11px] text-white/75 flex items-center gap-2">
-              <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-              <span id="typing-text">sedang mengetik...</span>
-            </div>
-
-            <!-- Panel Emoji & Stiker Cepat -->
+            <!-- Panel Emoji -->
             <div id="emoji-picker" class="hidden mx-5 mb-2 p-2.5 rounded-2xl vision-window border border-white/20">
               <div class="flex flex-wrap gap-1.5 text-lg">
                 <button type="button" onclick="insertEmoji('😊')" class="hover:scale-125 transition-transform p-1">😊</button>
@@ -454,20 +461,14 @@
                 <button type="button" onclick="insertEmoji('🤙')" class="hover:scale-125 transition-transform p-1">🤙</button>
                 <button type="button" onclick="insertEmoji('☕')" class="hover:scale-125 transition-transform p-1">☕</button>
                 <button type="button" onclick="insertEmoji('✨')" class="hover:scale-125 transition-transform p-1">✨</button>
-                <button type="button" onclick="insertEmoji('👌')" class="hover:scale-125 transition-transform p-1">👌</button>
-                <button type="button" onclick="insertEmoji('🏠')" class="hover:scale-125 transition-transform p-1">🏠</button>
               </div>
             </div>
 
-            <!-- Bilah Input Pesan Bawah (Capsule Input + Tombol Kaca Bulat ala Vision Pro) -->
-            <footer class="p-3.5 sm:px-6 sm:pb-5">
+            <!-- Bilah Input Pesan Bawah -->
+            <footer id="chat-input-footer" class="p-3.5 sm:px-6 sm:pb-5">
               <form id="message-form" onsubmit="handleSendMessage(event)" class="flex items-center gap-2.5">
-                
-                <!-- Kapsul Input Teks + Tombol Kirim di Dalamnya -->
                 <div class="flex-1 flex items-center rounded-full vision-pill-input px-4 py-1.5 focus-within:border-white/40 transition-all">
                   <input type="text" id="message-input" autocomplete="off" placeholder="Tulis pesan..." onkeydown="handleInputKeydown(event)" class="flex-1 bg-transparent text-sm text-white placeholder-white/50 focus:outline-none py-1.5" />
-                  
-                  <!-- Tombol Kirim Bulat di Sisi Kanan Kapsul -->
                   <button type="submit" title="Kirim Pesan" class="w-8 h-8 rounded-full bg-white/20 hover:bg-emerald-500 text-white flex items-center justify-center transition-all ml-2 shrink-0">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5l7 7-7 7" />
@@ -475,21 +476,20 @@
                   </button>
                 </div>
 
-                <!-- 3 Tombol Bulat Kaca di Sebelah Kanan Input (Persis Referensi Gambar) -->
                 <button type="button" onclick="toggleEmojiPicker()" title="Emoji" class="w-10 h-10 rounded-full vision-glass-btn flex items-center justify-center text-white shrink-0">
                   <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
                 </button>
 
-                <label title="Kirim Foto (Kompresi Otomatis)" class="w-10 h-10 rounded-full vision-glass-btn flex items-center justify-center text-white cursor-pointer shrink-0">
+                <label title="Kirim Foto" class="w-10 h-10 rounded-full vision-glass-btn flex items-center justify-center text-white cursor-pointer shrink-0">
                   <input type="file" id="image-input" accept="image/*" onchange="handleImageUpload(event)" class="hidden" />
                   <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
                   </svg>
                 </label>
 
-                <button type="button" onclick="startCall('video')" title="Mulai Video Call" class="w-10 h-10 rounded-full vision-glass-btn flex items-center justify-center text-white shrink-0">
+                <button type="button" id="footer-video-btn" onclick="startCall('video')" title="Video Call" class="w-10 h-10 rounded-full vision-glass-btn flex items-center justify-center text-white shrink-0">
                   <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
                   </svg>
@@ -501,7 +501,7 @@
       </div>
     </div>
 
-    <!-- Bilah Pegangan Bawah ala Vision Pro (Window Grabber Bar) -->
+    <!-- Bilah Pegangan Bawah -->
     <div class="hidden sm:flex items-center gap-2.5 mt-3 opacity-75">
       <span class="w-2 h-2 rounded-full bg-white/70"></span>
       <div class="w-28 h-1.5 rounded-full bg-white/55"></div>
@@ -509,19 +509,149 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- OVERLAY PANGGILAN SUARA & VIDEO CALL (WEBRTC + FIREBASE SIGNALING)    -->
+  <!-- MODAL EDIT PROFIL & UPLOAD FOTO PROFIL                                -->
   <!-- ===================================================================== -->
-  <div id="call-overlay" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-2xl flex items-center justify-center p-4">
+  <div id="profile-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="vision-window rounded-[32px] max-w-sm w-full p-6 text-white msg-animate">
+      <div class="flex items-center justify-between pb-3 border-b border-white/15">
+        <h3 class="text-base font-bold">Edit Profil &amp; Foto</h3>
+        <button type="button" onclick="closeProfileModal()" class="w-8 h-8 rounded-full vision-glass-btn flex items-center justify-center text-white">✕</button>
+      </div>
+
+      <form onsubmit="handleSaveProfile(event)" class="mt-5 space-y-4">
+        <div class="flex flex-col items-center">
+          <label class="relative cursor-pointer group">
+            <div id="profile-modal-avatar" class="w-20 h-20 rounded-full bg-gradient-to-tr from-emerald-400 to-teal-600 text-white font-bold text-xl flex items-center justify-center shadow-lg ring-2 ring-white/30 overflow-hidden">
+              U
+            </div>
+            <span class="absolute bottom-0 right-0 w-7 h-7 rounded-full bg-emerald-500 text-white text-xs flex items-center justify-center shadow">📷</span>
+            <input type="file" accept="image/*" onchange="handleProfilePhotoChange(event)" class="hidden" />
+          </label>
+          <p id="profile-modal-email" class="text-[11px] text-white/60 mt-2">email@anda.com</p>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-medium text-white/75 mb-1 ml-2">Username / Nama Panggilan</label>
+          <input type="text" id="profile-name-input" required maxlength="32" class="w-full px-4 py-3 rounded-2xl vision-pill-input text-sm text-white focus:outline-none focus:border-white/45" />
+        </div>
+
+        <div class="flex items-center gap-2 pt-2">
+          <button type="button" onclick="closeProfileModal()" class="flex-1 py-3 rounded-full vision-glass-btn text-xs font-semibold text-white">Batal</button>
+          <button type="submit" class="flex-1 py-3 rounded-full bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-semibold shadow-lg">Simpan Profil</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL PILIH 5 TEMA KEREN (MASING-MASING PENGGUNA BEBAS MEMILIH)       -->
+  <!-- ===================================================================== -->
+  <div id="theme-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="vision-window rounded-[32px] max-w-sm w-full p-6 text-white msg-animate">
+      <div class="flex items-center justify-between pb-3 border-b border-white/15">
+        <h3 class="text-base font-bold">Pilih Tema Tampilan</h3>
+        <button type="button" onclick="closeThemeModal()" class="w-8 h-8 rounded-full vision-glass-btn flex items-center justify-center text-white">✕</button>
+      </div>
+
+      <div class="mt-4 space-y-2.5 text-xs">
+        <button type="button" onclick="applyUserTheme('vision')" class="w-full p-3 rounded-2xl vision-glass-btn flex items-center justify-between">
+          <span class="font-semibold">1. Spatial Vision (Hangat)</span>
+          <span class="w-6 h-6 rounded-full bg-gradient-to-tr from-stone-600 to-emerald-400 border border-white/40"></span>
+        </button>
+
+        <button type="button" onclick="applyUserTheme('emerald')" class="w-full p-3 rounded-2xl vision-glass-btn flex items-center justify-between">
+          <span class="font-semibold">2. Emerald Forest (Zamrud)</span>
+          <span class="w-6 h-6 rounded-full bg-gradient-to-tr from-teal-900 to-emerald-400 border border-white/40"></span>
+        </button>
+
+        <button type="button" onclick="applyUserTheme('midnight')" class="w-full p-3 rounded-2xl vision-glass-btn flex items-center justify-between">
+          <span class="font-semibold">3. Midnight Neon (Ungu Malam)</span>
+          <span class="w-6 h-6 rounded-full bg-gradient-to-tr from-indigo-950 to-purple-500 border border-white/40"></span>
+        </button>
+
+        <button type="button" onclick="applyUserTheme('sunset')" class="w-full p-3 rounded-2xl vision-glass-btn flex items-center justify-between">
+          <span class="font-semibold">4. Sunset Amber (Senja)</span>
+          <span class="w-6 h-6 rounded-full bg-gradient-to-tr from-rose-950 to-orange-500 border border-white/40"></span>
+        </button>
+
+        <button type="button" onclick="applyUserTheme('ocean')" class="w-full p-3 rounded-2xl vision-glass-btn flex items-center justify-between">
+          <span class="font-semibold">5. Royal Ocean (Samudra)</span>
+          <span class="w-6 h-6 rounded-full bg-gradient-to-tr from-blue-950 to-sky-400 border border-white/40"></span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL BUAT GRUP BARU (KHUSUS PEMBUAT APLIKASI)                         -->
+  <!-- ===================================================================== -->
+  <div id="create-group-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="vision-window rounded-[32px] max-w-sm w-full p-6 text-white msg-animate">
+      <div class="flex items-center justify-between pb-3 border-b border-white/15">
+        <h3 class="text-base font-bold">Buat Grup Baru</h3>
+        <button type="button" onclick="closeCreateGroupModal()" class="w-8 h-8 rounded-full vision-glass-btn flex items-center justify-center text-white">✕</button>
+      </div>
+
+      <form onsubmit="handleCreateGroup(event)" class="mt-4 space-y-4">
+        <div>
+          <label class="block text-[11px] font-medium text-white/75 mb-1 ml-2">Nama Grup</label>
+          <input type="text" id="new-group-name" required maxlength="36" placeholder="Contoh: Keluarga Besar / Tim Proyek" class="w-full px-4 py-3 rounded-2xl vision-pill-input text-sm text-white placeholder-white/40 focus:outline-none focus:border-white/45" />
+        </div>
+        <button type="submit" class="w-full py-3 rounded-full bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-semibold shadow-lg">
+          Buat Grup Sekarang
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL KONTROL ADMIN (PERSETUJUAN IZIN CHAT & BACA PESAN KONTAK)       -->
+  <!-- ===================================================================== -->
+  <div id="admin-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+    <div class="vision-window rounded-[32px] max-w-xl w-full p-6 text-white my-auto max-h-[88vh] overflow-y-auto msg-animate">
+      <div class="flex items-center justify-between pb-3 border-b border-white/15">
+        <div>
+          <h3 class="text-base font-bold text-amber-300">Panel Kontrol Pembuat Aplikasi</h3>
+          <p class="text-[11px] text-white/65">Setujui izin obrolan antar-kontak &amp; pantau isi percakapan</p>
+        </div>
+        <button type="button" onclick="closeAdminModal()" class="w-8 h-8 rounded-full vision-glass-btn flex items-center justify-center text-white">✕</button>
+      </div>
+
+      <div class="mt-5 space-y-6 text-xs">
+        <!-- Bagian 1: Permintaan Izin Chat Antar Kontak -->
+        <div>
+          <h4 class="font-bold text-sm text-white mb-2">1. Permintaan Izin Chat Antar Kontak</h4>
+          <div id="admin-permissions-list" class="space-y-2">
+            <p class="text-white/50 italic">Belum ada permintaan izin chat.</p>
+          </div>
+        </div>
+
+        <!-- Bagian 2: Baca Isi Percakapan Kontak Secara Diam-Diam -->
+        <div class="pt-4 border-t border-white/15">
+          <h4 class="font-bold text-sm text-white mb-1">2. Pantau Percakapan Kontak (Tanpa Diketahui)</h4>
+          <p class="text-[11px] text-white/65 mb-3">Pilih dua kontak di bawah ini untuk membaca seluruh isi pesan mereka secara diam-diam:</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-3">
+            <select id="spy-user-a" class="px-3.5 py-2.5 rounded-xl vision-pill-input bg-stone-900 text-white text-xs"></select>
+            <select id="spy-user-b" class="px-3.5 py-2.5 rounded-xl vision-pill-input bg-stone-900 text-white text-xs"></select>
+          </div>
+          <button type="button" onclick="openSpyChatRoom()" class="w-full py-2.5 px-4 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow">
+            Buka &amp; Baca Percakapan Mereka
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- OVERLAY PANGGILAN SUARA & VIDEO CALL                                  -->
+  <!-- ===================================================================== -->
+  <div id="call-overlay" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-2xl flex items-center justify-center p-4">
     <div class="w-full max-w-2xl vision-window rounded-[36px] overflow-hidden flex flex-col relative shadow-2xl">
-      
-      <!-- Area Video Lawan Bicara & Video Lokal -->
       <div class="relative w-full h-[380px] sm:h-[440px] bg-stone-900/90 flex items-center justify-center overflow-hidden">
-        <!-- Video Lawan Bicara (Remote) -->
         <video id="remote-video" autoplay playsinline class="w-full h-full object-cover hidden"></video>
 
-        <!-- Avatar & Status saat Voice Call / Menghubungkan -->
         <div id="call-avatar-stage" class="flex flex-col items-center text-center p-6 z-10">
-          <div id="call-peer-avatar" class="w-24 h-24 rounded-full bg-gradient-to-tr from-emerald-400 to-teal-600 text-white font-bold text-2xl flex items-center justify-center shadow-xl ring-pulse mb-4">
+          <div id="call-peer-avatar" class="w-24 h-24 rounded-full bg-gradient-to-tr from-emerald-400 to-teal-600 text-white font-bold text-2xl flex items-center justify-center shadow-xl ring-pulse mb-4 overflow-hidden">
             K
           </div>
           <h3 id="call-peer-name" class="text-xl font-bold text-white">Nama Kontak</h3>
@@ -529,143 +659,31 @@
           <p id="call-timer" class="text-xs text-white/60 mt-1 hidden">00:00</p>
         </div>
 
-        <!-- Preview Kamera Sendiri (Picture-in-Picture) -->
         <video id="local-video" autoplay muted playsinline class="hidden absolute bottom-4 right-4 w-28 sm:w-36 h-36 sm:h-44 object-cover rounded-2xl border-2 border-white/30 shadow-xl bg-black"></video>
       </div>
 
-      <!-- Kontrol Panggilan (Terima / Tolak / Mute / Kamera / Tutup) -->
       <div class="p-5 bg-black/35 flex items-center justify-center gap-4">
-        <!-- Tombol Terima (Hanya muncul saat ada panggilan masuk) -->
-        <button type="button" id="btn-accept-call" onclick="acceptIncomingCall()" class="hidden px-6 py-3 rounded-full bg-emerald-500 hover:bg-emerald-400 text-white font-semibold text-sm shadow-lg flex items-center gap-2 transition-all">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
-          </svg>
-          <span>Terima</span>
+        <button type="button" id="btn-accept-call" onclick="acceptIncomingCall()" class="hidden px-6 py-3 rounded-full bg-emerald-500 hover:bg-emerald-400 text-white font-semibold text-sm shadow-lg">
+          Terima
         </button>
 
-        <!-- Tombol Mute Mikrofon -->
-        <button type="button" id="btn-toggle-mic" onclick="toggleCallMic()" title="Bisukan Mikrofon" class="w-12 h-12 rounded-full vision-glass-btn flex items-center justify-center text-white">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
-          </svg>
+        <button type="button" id="btn-toggle-mic" onclick="toggleCallMic()" title="Mikrofon" class="w-12 h-12 rounded-full vision-glass-btn flex items-center justify-center text-white">
+          🎤
         </button>
 
-        <!-- Tombol Matikan/Nyalakan Kamera -->
         <button type="button" id="btn-toggle-cam" onclick="toggleCallCamera()" title="Kamera" class="w-12 h-12 rounded-full vision-glass-btn flex items-center justify-center text-white">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
-          </svg>
+          📹
         </button>
 
-        <!-- Tombol Akhiri / Tolak Panggilan -->
-        <button type="button" onclick="endCurrentCall(true)" title="Akhiri Panggilan" class="px-6 py-3 rounded-full bg-rose-500 hover:bg-rose-600 text-white font-semibold text-sm shadow-lg flex items-center gap-2 transition-all">
-          <svg class="w-5 h-5 rotate-[135deg]" fill="currentColor" viewBox="0 0 24 24">
-            <path d="M6.62 10.79a15.053 15.053 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1C10.61 21 3 13.39 3 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.46.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z"/>
-          </svg>
-          <span>Tutup</span>
+        <button type="button" onclick="endCurrentCall(true)" title="Tutup" class="px-6 py-3 rounded-full bg-rose-500 hover:bg-rose-600 text-white font-semibold text-sm shadow-lg">
+          Tutup
         </button>
       </div>
     </div>
   </div>
 
   <!-- ===================================================================== -->
-  <!-- MODAL EDIT PROFIL & NAMA PENGGUNA                                     -->
-  <!-- ===================================================================== -->
-  <div id="profile-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4">
-    <div class="vision-window rounded-[32px] max-w-sm w-full p-6 sm:p-7 text-white msg-animate">
-      <div class="flex items-center justify-between pb-3 border-b border-white/15">
-        <h3 class="text-base font-bold">Edit Profil Saya</h3>
-        <button type="button" onclick="closeProfileModal()" class="w-8 h-8 rounded-full vision-glass-btn flex items-center justify-center text-white">✕</button>
-      </div>
-
-      <form onsubmit="handleSaveProfile(event)" class="mt-5 space-y-4">
-        <div class="flex flex-col items-center">
-          <div id="profile-modal-avatar" class="w-16 h-16 rounded-full bg-gradient-to-tr from-emerald-400 to-teal-600 text-white font-bold text-lg flex items-center justify-center shadow-lg ring-2 ring-white/30">
-            U
-          </div>
-          <p id="profile-modal-email" class="text-[11px] text-white/60 mt-2">email@anda.com</p>
-        </div>
-
-        <div>
-          <label class="block text-[11px] font-medium text-white/75 mb-1 ml-2">Nama Panggilan Baru</label>
-          <input type="text" id="profile-name-input" required maxlength="32" placeholder="Masukkan nama panggilan Anda" class="w-full px-4 py-3 rounded-2xl vision-pill-input text-sm text-white placeholder-white/40 focus:outline-none focus:border-white/45 transition-all" />
-        </div>
-
-        <div>
-          <label class="block text-[11px] font-medium text-white/75 mb-1 ml-2">Kategori Lingkaran</label>
-          <select id="profile-circle-input" class="w-full px-4 py-3 rounded-2xl vision-pill-input text-sm text-white focus:outline-none focus:border-white/45 transition-all bg-stone-800/80">
-            <option value="Keluarga">Keluarga</option>
-            <option value="Teman Dekat">Teman Dekat</option>
-            <option value="Rekan Kerja">Rekan Kerja</option>
-          </select>
-        </div>
-
-        <div class="flex items-center gap-2 pt-2">
-          <button type="button" onclick="closeProfileModal()" class="flex-1 py-3 rounded-full vision-glass-btn text-xs font-semibold text-white">Batal</button>
-          <button type="submit" class="flex-1 py-3 rounded-full bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-semibold shadow-lg transition-all">Simpan Nama</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- ===================================================================== -->
-  <!-- MODAL SETUP FIREBASE & SECURITY RULES                                 -->
-  <!-- ===================================================================== -->
-  <div id="setup-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-    <div class="vision-window rounded-[32px] max-w-2xl w-full p-6 sm:p-8 text-white my-auto max-h-[90vh] overflow-y-auto">
-      <div class="flex items-center justify-between pb-4 border-b border-white/15">
-        <div>
-          <h3 class="text-lg font-bold">Konfigurasi Private Chat (Firebase Gratis)</h3>
-          <p class="text-xs text-white/65 mt-0.5">Mendukung Chat Real-time, Notifikasi Suara, Voice Call &amp; Video Call</p>
-        </div>
-        <button type="button" onclick="closeSetupModal()" class="w-8 h-8 rounded-full vision-glass-btn flex items-center justify-center text-white">✕</button>
-      </div>
-
-      <div class="mt-5 space-y-4 text-xs text-white/85 leading-relaxed">
-        <div>
-          <h4 class="font-bold text-white text-sm mb-1">1. Aktifkan Authentication &amp; Realtime Database</h4>
-          <p>Buka <span class="text-emerald-300 font-mono">console.firebase.google.com</span>, aktifkan <strong>Authentication (Email/Password)</strong> dan <strong>Realtime Database</strong> (pilih server <em>asia-southeast1 / Singapura</em>).</p>
-        </div>
-
-        <div>
-          <h4 class="font-bold text-white text-sm mb-1">2. Tempel <code class="bg-black/30 px-1.5 py-0.5 rounded">FIREBASE_CONFIG</code> ke File Ini</h4>
-          <p>Ganti objek <code class="bg-black/30 px-1.5 py-0.5 rounded">FIREBASE_CONFIG</code> di bagian bawah kode <code class="bg-black/30 px-1.5 py-0.5 rounded">index.html</code> dengan konfigurasi proyek Firebase Anda, lalu upload ke GitHub Pages.</p>
-        </div>
-
-        <div>
-          <div class="flex items-center justify-between mb-1">
-            <h4 class="font-bold text-white text-sm">3. Salin Database Rules (Chat + Signaling Panggilan)</h4>
-            <button type="button" onclick="copyRulesText()" class="px-3 py-1 rounded-full bg-emerald-500/80 hover:bg-emerald-500 text-white font-semibold">Salin Rules</button>
-          </div>
-          <pre id="firebase-rules-code" class="p-3.5 rounded-2xl bg-black/45 border border-white/15 text-emerald-300 font-mono text-[11px] overflow-x-auto">{
-  "rules": {
-    "users": {
-      ".read": "auth != null",
-      "$uid": {
-        ".write": "auth != null && auth.uid == $uid"
-      }
-    },
-    "chats": {
-      "$roomId": {
-        ".read": "auth != null && ($roomId == 'grup_keluarga' || $roomId == 'grup_kerja' || $roomId.contains(auth.uid))",
-        ".write": "auth != null && ($roomId == 'grup_keluarga' || $roomId == 'grup_kerja' || $roomId.contains(auth.uid))"
-      }
-    },
-    "calls": {
-      "$uid": {
-        ".read": "auth != null",
-        ".write": "auth != null"
-      }
-    }
-  }
-}</pre>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ===================================================================== -->
-  <!-- LOGIKA JAVASCRIPT: FIREBASE CHAT, NOTIFIKASI SUARA & WEBRTC CALL      -->
+  <!-- JAVASCRIPT LOGIC: FIREBASE, ADMIN CONTROL, PERMISSIONS & WEBRTC       -->
   <!-- ===================================================================== -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -691,9 +709,7 @@
       limitToLast
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-    // =========================================================================
-    // KONFIGURASI FIREBASE (SUDAH TERHUBUNG KE PROYEK PRIVATE-CHAT-B102F)
-    // =========================================================================
+    // Konfigurasi Firebase Anda
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyBkZlhPrLWp8TJZv2JdXS43ojiDOQhpibA",
       authDomain: "private-chat-b102f.firebaseapp.com",
@@ -705,9 +721,12 @@
       measurementId: "G-H7PVR28G45"
     };
 
-    const INVITE_PIN = "KELUARGA2026";
+    // Email Pembuat Aplikasi (Admin Utama)
+    const ADMIN_EMAIL = "ahmadstimik15@gmail.com";
 
-    // Server STUN Gratis Google untuk Koneksi P2P Voice & Video Call
+    // Sandi internal otomatis agar user tidak perlu mengetik & mengingat password
+    const INTERNAL_SECRET_SUFFIX = "#NgarangApp2026!";
+
     const RTC_CONFIG = {
       iceServers: [
         { urls: "stun:stun.l.google.com:19302" },
@@ -715,20 +734,32 @@
       ]
     };
 
-    // State Aplikasi
-    let isFirebaseReady = false;
-    let auth = null;
-    let db = null;
+    // Daftarkan Service Worker untuk PWABuilder
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+
+    const app = initializeApp(FIREBASE_CONFIG);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+
     let currentUser = null;
+    let isAdminUser = false;
+    let authMode = "register";
+    let pendingRegisterPhoto = "";
+    let pendingProfilePhoto = null;
+
+    let allUsersMap = {};
+    let customGroupsList = [];
+    let chatPermissionsMap = {};
     let activeRoomId = null;
     let activeContact = null;
+    let isSpyModeActive = false;
     let currentFilter = "Semua";
-    let authMode = "login";
     let soundEnabled = true;
     let unsubscribeMessages = null;
-    let typingTimeout = null;
 
-    // State Panggilan Suara & Video (WebRTC)
+    // WebRTC State
     let peerConnection = null;
     let localStream = null;
     let currentCallType = "video";
@@ -739,364 +770,313 @@
     let isMicMuted = false;
     let isCamOff = false;
 
-    const DEFAULT_GROUPS = [
-      {
-        id: "grup_keluarga",
-        name: "Keluarga Besar",
-        circle: "Grup",
-        isGroup: true,
-        online: true,
-        statusText: "Grup Keluarga • Aktif",
-        avatarBg: "from-emerald-400 to-teal-600"
-      },
-      {
-        id: "grup_kerja",
-        name: "Tim & Rekan Kerja",
-        circle: "Grup",
-        isGroup: true,
-        online: true,
-        statusText: "Grup Kerja • Aktif",
-        avatarBg: "from-sky-400 to-indigo-600"
+    // Muat Tema Tersimpan Milik Pengguna
+    const savedTheme = localStorage.getItem("ngarang_theme") || "vision";
+    document.documentElement.setAttribute("data-theme", savedTheme);
+
+    // =========================================================================
+    // PANTAU STATUS LOGIN FIREBASE
+    // =========================================================================
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        setupFirebaseSession(user);
+      } else {
+        document.getElementById("auth-screen").classList.remove("hidden");
+        document.getElementById("app-container").classList.add("hidden");
       }
-    ];
-
-    let demoContacts = [
-      ...DEFAULT_GROUPS,
-      { id: "uid_ibu", name: "Ibu", circle: "Keluarga", isGroup: false, online: true, statusText: "Online • Keluarga", avatarBg: "from-rose-400 to-pink-600" },
-      { id: "uid_ayah", name: "Ayah", circle: "Keluarga", isGroup: false, online: false, statusText: "Terakhir dilihat 19:20", avatarBg: "from-amber-400 to-orange-600" },
-      { id: "uid_andi", name: "Andi (Sahabat)", circle: "Teman Dekat", isGroup: false, online: true, statusText: "Online • Teman Dekat", avatarBg: "from-violet-400 to-purple-600" },
-      { id: "uid_sinta", name: "Sinta (Rekan)", circle: "Rekan Kerja", isGroup: false, online: true, statusText: "Online • Rekan Kerja", avatarBg: "from-cyan-400 to-blue-600" }
-    ];
-
-    let demoMessages = {
-      "uid_ibu_demo_me": [
-        { id: "m1", senderId: "uid_ibu", senderName: "Ibu", text: "Sudah makan malam belum Nak? Hari ini Ibu masak sayur asem.", timestamp: Date.now() - 2400000 },
-        { id: "m2", senderId: "demo_me", senderName: "Anda", text: "Sudah Bu, terima kasih banyak 😊", timestamp: Date.now() - 1800000 },
-        { id: "m3", senderId: "uid_ibu", senderName: "Ibu", text: "Alhamdulillah, jaga kesehatan ya~", timestamp: Date.now() - 1200000 }
-      ],
-      "grup_keluarga": [
-        { id: "m4", senderId: "uid_ayah", senderName: "Ayah", text: "Akhir pekan ini kita kumpul di rumah ya.", timestamp: Date.now() - 3600000 }
-      ]
-    };
-
-    let firebaseUsers = [];
+    });
 
     // =========================================================================
-    // INISIALISASI FIREBASE
-    // =========================================================================
-    try {
-      if (FIREBASE_CONFIG.apiKey && !FIREBASE_CONFIG.apiKey.includes("GANTI_DENGAN")) {
-        const app = initializeApp(FIREBASE_CONFIG);
-        auth = getAuth(app);
-        db = getDatabase(app);
-        isFirebaseReady = true;
-
-        const banner = document.getElementById("firebase-status-banner");
-        banner.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0 mt-1"></span><div><strong class="text-emerald-300">Firebase Live Terhubung:</strong> Silakan masuk dengan akun Private Chat Anda.</div>`;
-
-        onAuthStateChanged(auth, (user) => {
-          if (user) {
-            setupFirebaseSession(user);
-          } else {
-            showAuthScreen();
-          }
-        });
-      }
-    } catch (err) {
-      console.error("Firebase init error:", err);
-    }
-
-    // =========================================================================
-    // AUTENTIKASI & SESI PENGGUNA
+    // FORM DAFTAR & MASUK TANPA PASSWORD + PERTANYAAN "RAYA"
     // =========================================================================
     window.switchAuthTab = (mode) => {
       authMode = mode;
-      const tabLogin = document.getElementById("tab-login");
       const tabReg = document.getElementById("tab-register");
-      const btnSubmit = document.getElementById("auth-submit-btn").querySelector("span");
-      const regFields = ["field-name", "field-group", "field-invite"];
+      const tabLog = document.getElementById("tab-login");
+      const btnText = document.getElementById("auth-submit-btn").querySelector("span");
+      const regOnly = ["field-photo", "field-name", "field-security"];
 
-      if (mode === "login") {
-        tabLogin.className = "py-2 text-xs font-semibold rounded-full bg-white/25 text-white shadow-sm transition-all";
-        tabReg.className = "py-2 text-xs font-semibold rounded-full text-white/65 hover:text-white transition-all";
-        regFields.forEach(id => document.getElementById(id).classList.add("hidden"));
-        btnSubmit.textContent = "Masuk ke Private Chat";
-      } else {
+      if (mode === "register") {
         tabReg.className = "py-2 text-xs font-semibold rounded-full bg-white/25 text-white shadow-sm transition-all";
-        tabLogin.className = "py-2 text-xs font-semibold rounded-full text-white/65 hover:text-white transition-all";
-        regFields.forEach(id => document.getElementById(id).classList.remove("hidden"));
-        btnSubmit.textContent = "Daftar Akun Undangan";
+        tabLog.className = "py-2 text-xs font-semibold rounded-full text-white/65 hover:text-white transition-all";
+        regOnly.forEach(id => document.getElementById(id).classList.remove("hidden"));
+        btnText.textContent = "Daftar & Masuk";
+      } else {
+        tabLog.className = "py-2 text-xs font-semibold rounded-full bg-white/25 text-white shadow-sm transition-all";
+        tabReg.className = "py-2 text-xs font-semibold rounded-full text-white/65 hover:text-white transition-all";
+        regOnly.forEach(id => document.getElementById(id).classList.add("hidden"));
+        btnText.textContent = "Masuk dengan Email";
       }
+    };
+
+    window.handleRegisterPhotoSelect = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      compressAvatarImage(file, (base64) => {
+        pendingRegisterPhoto = base64;
+        document.getElementById("register-photo-preview").src = base64;
+      });
     };
 
     window.handleAuthSubmit = async (e) => {
       e.preventDefault();
       unlockAudioContext();
 
-      const email = document.getElementById("auth-email").value.trim();
-      const password = document.getElementById("auth-password").value;
-      const displayName = document.getElementById("auth-name").value.trim() || email.split("@")[0];
-      const circle = document.getElementById("auth-circle").value;
-      const invitePin = document.getElementById("auth-invite").value.trim();
+      const email = document.getElementById("auth-email").value.trim().toLowerCase();
+      const username = document.getElementById("auth-name").value.trim();
+      const securityAnswer = document.getElementById("auth-security-answer").value.trim().toLowerCase();
+      const autoDerivedPassword = btoa(email).slice(0, 14) + INTERNAL_SECRET_SUFFIX;
 
-      if (authMode === "register" && invitePin !== INVITE_PIN) {
-        showToast("PIN Undangan salah! Minta PIN dari pemilik aplikasi.", "error");
-        return;
-      }
+      if (authMode === "register") {
+        if (!username) {
+          showToast("Silakan isi Username Anda terlebih dahulu.", "error");
+          return;
+        }
+        // Validasi jawaban "raya" (huruf besar/kecil bebas)
+        if (securityAnswer !== "raya") {
+          showToast("Jawaban pertanyaan keamanan salah! Pendaftaran ditolak.", "error");
+          return;
+        }
 
-      if (!isFirebaseReady) {
-        currentUser = { uid: "demo_me", displayName, email, circle: circle || "Keluarga" };
-        enterAppUI();
-        showToast(`Selamat datang di Private Chat, ${displayName}!`, "success");
-        return;
-      }
-
-      try {
-        if (authMode === "login") {
-          await signInWithEmailAndPassword(auth, email, password);
-        } else {
-          const cred = await createUserWithEmailAndPassword(auth, email, password);
-          await updateProfile(cred.user, { displayName });
+        try {
+          const cred = await createUserWithEmailAndPassword(auth, email, autoDerivedPassword);
+          await updateProfile(cred.user, { displayName: username });
           await set(ref(db, `users/${cred.user.uid}`), {
             uid: cred.user.uid,
-            name: displayName,
-            email,
-            circle,
+            name: username,
+            email: email,
+            photoURL: pendingRegisterPhoto || "",
             online: true,
             lastSeen: serverTimestamp()
           });
+          showToast(`Selamat datang, ${username}!`, "success");
+        } catch (err) {
+          if (err.code === "auth/email-already-in-use") {
+            // Jika email sudah pernah terdaftar, langsung masuk otomatis
+            await signInWithEmailAndPassword(auth, email, autoDerivedPassword);
+          } else {
+            showToast("Gagal mendaftar: " + err.message, "error");
+          }
         }
-      } catch (err) {
-        showToast("Gagal masuk: " + err.message, "error");
+      } else {
+        try {
+          await signInWithEmailAndPassword(auth, email, autoDerivedPassword);
+        } catch (err) {
+          showToast("Email belum terdaftar. Silakan pilih tab Daftar Baru.", "error");
+        }
       }
     };
 
-    window.enterDemoMode = () => {
-      unlockAudioContext();
-      currentUser = { uid: "demo_me", displayName: "Anda", email: "anda@privatechat.id", circle: "Keluarga" };
-      enterAppUI();
-      selectContact("uid_ibu");
-      showToast("Mode Pratinjau Spatial aktif! Coba kirim pesan atau tes Video Call.", "info");
-    };
-
     window.handleLogout = async () => {
-      if (isFirebaseReady && auth && currentUser) {
+      if (currentUser) {
         await set(ref(db, `users/${currentUser.uid}/online`), false);
         await signOut(auth);
       }
       currentUser = null;
       activeRoomId = null;
       activeContact = null;
-      showAuthScreen();
     };
 
+    // =========================================================================
+    // SESI REAL-TIME FIREBASE (USERS, GROUPS, PERMISSIONS)
+    // =========================================================================
     function setupFirebaseSession(user) {
+      isAdminUser = (user.email || "").toLowerCase() === ADMIN_EMAIL.toLowerCase();
+
       onValue(ref(db, `users/${user.uid}`), (snap) => {
         const data = snap.val() || {};
         currentUser = {
           uid: user.uid,
           displayName: data.name || user.displayName || user.email.split("@")[0],
           email: user.email,
-          circle: data.circle || "Keluarga"
+          photoURL: data.photoURL || ""
         };
         enterAppUI();
-        listenForIncomingCalls(user.uid);
-      }, { onlyOnce: true });
+      });
 
       const presenceRef = ref(db, `users/${user.uid}/online`);
       set(presenceRef, true);
       onDisconnect(presenceRef).set(false);
       onDisconnect(ref(db, `users/${user.uid}/lastSeen`)).set(serverTimestamp());
 
+      // Pantau seluruh daftar kontak
       onValue(ref(db, "users"), (snap) => {
-        const usersObj = snap.val() || {};
-        firebaseUsers = Object.values(usersObj)
-          .filter(u => u.uid !== user.uid)
-          .map(u => ({
-            id: u.uid,
-            name: u.name || "Anggota",
-            circle: u.circle || "Keluarga",
-            isGroup: false,
-            online: !!u.online,
-            statusText: `${u.online ? "Online" : "Offline"} • ${u.circle || "Keluarga"}`,
-            avatarBg: "from-emerald-400 to-teal-600"
-          }));
+        allUsersMap = snap.val() || {};
+        renderContactList();
+        if (isAdminUser) populateAdminSpySelects();
+      });
+
+      // Pantau grup buatan admin
+      onValue(ref(db, "groups"), (snap) => {
+        const gObj = snap.val() || {};
+        customGroupsList = Object.entries(gObj).map(([id, val]) => ({
+          id,
+          name: val.name,
+          isGroup: true,
+          photoURL: "",
+          online: true,
+          statusText: "Grup • Aplikasi Ngarang-Ngarang"
+        }));
         renderContactList();
       });
-    }
 
-    function showAuthScreen() {
-      document.getElementById("auth-screen").classList.remove("hidden");
-      document.getElementById("app-container").classList.add("hidden");
+      // Pantau izin percakapan antar-kontak
+      onValue(ref(db, "permissions"), (snap) => {
+        chatPermissionsMap = snap.val() || {};
+        if (isAdminUser) renderAdminPermissions();
+        if (activeContact && !activeContact.isGroup) {
+          evaluateChatAccess(activeContact);
+        }
+      });
+
+      listenForIncomingCalls(user.uid);
     }
 
     function enterAppUI() {
       document.getElementById("auth-screen").classList.add("hidden");
       document.getElementById("app-container").classList.remove("hidden");
 
-      const initials = getInitials(currentUser.displayName);
-      document.getElementById("rail-my-avatar").textContent = initials;
-      const mobileAvatar = document.getElementById("mobile-my-avatar");
-      if (mobileAvatar) mobileAvatar.textContent = initials;
+      renderAvatarElement(document.getElementById("rail-my-avatar"), currentUser.displayName, currentUser.photoURL);
+      const mobAv = document.getElementById("mobile-my-avatar");
+      if (mobAv) renderAvatarElement(mobAv, currentUser.displayName, currentUser.photoURL);
 
-      const dot = document.getElementById("connection-dot");
-      dot.className = isFirebaseReady
-        ? "w-2 h-2 rounded-full bg-emerald-400 animate-pulse"
-        : "w-2 h-2 rounded-full bg-amber-400";
+      // Tampilkan tombol eksklusif Admin hanya untuk ahmadstimik15@gmail.com
+      document.getElementById("btn-create-group").classList.toggle("hidden", !isAdminUser);
+      document.getElementById("rail-admin-btn").classList.toggle("hidden", !isAdminUser);
+      const mobAdmin = document.getElementById("mobile-admin-btn");
+      if (mobAdmin) mobAdmin.classList.toggle("hidden", !isAdminUser);
 
       renderContactList();
     }
 
     // =========================================================================
-    // EDIT NAMA & PROFIL PENGGUNA
+    // DAFTAR KONTAK & GRUP
     // =========================================================================
-    window.openProfileModal = () => {
-      if (!currentUser) return;
-      document.getElementById("profile-modal-avatar").textContent = getInitials(currentUser.displayName);
-      document.getElementById("profile-modal-email").textContent = currentUser.email || "";
-      document.getElementById("profile-name-input").value = currentUser.displayName || "";
-      document.getElementById("profile-circle-input").value = currentUser.circle || "Keluarga";
-      document.getElementById("profile-modal").classList.remove("hidden");
-    };
-
-    window.closeProfileModal = () => {
-      document.getElementById("profile-modal").classList.add("hidden");
-    };
-
-    window.handleSaveProfile = async (e) => {
-      e.preventDefault();
-      if (!currentUser) return;
-
-      const newName = document.getElementById("profile-name-input").value.trim();
-      const newCircle = document.getElementById("profile-circle-input").value;
-      if (!newName) return;
-
-      try {
-        if (isFirebaseReady && auth && auth.currentUser) {
-          await updateProfile(auth.currentUser, { displayName: newName });
-          await update(ref(db, `users/${currentUser.uid}`), {
-            name: newName,
-            circle: newCircle
-          });
-        }
-
-        currentUser.displayName = newName;
-        currentUser.circle = newCircle;
-
-        const initials = getInitials(newName);
-        document.getElementById("rail-my-avatar").textContent = initials;
-        const mobileAvatar = document.getElementById("mobile-my-avatar");
-        if (mobileAvatar) mobileAvatar.textContent = initials;
-
-        closeProfileModal();
-        showToast(`Nama berhasil diubah menjadi "${newName}"`, "success");
-      } catch (err) {
-        showToast("Gagal memperbarui profil: " + err.message, "error");
-      }
-    };
-
-    // =========================================================================
-    // NAVIGASI RAIL & DAFTAR KONTAK
-    // =========================================================================
-    window.setRailCategory = (category) => {
-      currentFilter = category;
-
-      // Perbarui sorotan tombol rail kiri
+    window.setRailCategory = (cat) => {
+      currentFilter = cat;
       document.querySelectorAll(".rail-btn").forEach(btn => {
-        if (btn.dataset.rail === category) {
-          btn.className = "rail-btn w-10 h-10 rounded-full bg-white text-slate-900 flex items-center justify-center shadow-md transition-all";
-        } else {
-          btn.className = "rail-btn w-10 h-10 rounded-full text-white/75 hover:text-white hover:bg-white/15 flex items-center justify-center transition-all";
-        }
+        btn.className = btn.dataset.rail === cat
+          ? "rail-btn w-10 h-10 rounded-full bg-white text-slate-900 flex items-center justify-center shadow-md transition-all"
+          : "rail-btn w-10 h-10 rounded-full text-white/75 hover:text-white hover:bg-white/15 flex items-center justify-center transition-all";
       });
-
-      // Perbarui sorotan pil filter horizontal
       document.querySelectorAll(".filter-pill").forEach(btn => {
-        if (btn.dataset.filter === category) {
-          btn.className = "filter-pill px-3 py-1 rounded-full bg-white/25 text-white shrink-0 transition-all";
-        } else {
-          btn.className = "filter-pill px-3 py-1 rounded-full bg-white/10 text-white/70 hover:bg-white/20 shrink-0 transition-all";
-        }
+        btn.className = btn.dataset.filter === cat
+          ? "filter-pill px-3 py-1 rounded-full bg-white/25 text-white shrink-0 transition-all"
+          : "filter-pill px-3 py-1 rounded-full bg-white/10 text-white/70 hover:bg-white/20 shrink-0 transition-all";
       });
-
       renderContactList();
     };
 
     window.renderContactList = () => {
+      if (!currentUser) return;
       const listEl = document.getElementById("contact-list");
       const keyword = document.getElementById("contact-search").value.toLowerCase().trim();
-      const source = isFirebaseReady ? [...DEFAULT_GROUPS, ...firebaseUsers] : demoContacts;
 
-      const filtered = source.filter(c => {
-        const matchSearch = c.name.toLowerCase().includes(keyword) || c.circle.toLowerCase().includes(keyword);
-        const matchCat = currentFilter === "Semua" || c.circle === currentFilter;
-        return matchSearch && matchCat;
+      const contacts = Object.values(allUsersMap)
+        .filter(u => u.uid !== currentUser.uid)
+        .map(u => {
+          const isTargetAdmin = (u.email || "").toLowerCase() === ADMIN_EMAIL.toLowerCase();
+          return {
+            id: u.uid,
+            name: u.name || "Pengguna",
+            email: u.email || "",
+            photoURL: u.photoURL || "",
+            isGroup: false,
+            isAdminContact: isTargetAdmin,
+            online: !!u.online,
+            statusText: isTargetAdmin ? "Pembuat Aplikasi • Online" : (u.online ? "Online" : "Offline")
+          };
+        });
+
+      const combined = [...customGroupsList, ...contacts].filter(item => {
+        const matchKey = item.name.toLowerCase().includes(keyword);
+        const matchCat = currentFilter === "Semua"
+          || (currentFilter === "Grup" && item.isGroup)
+          || (currentFilter === "Kontak" && !item.isGroup);
+        return matchKey && matchCat;
       });
 
-      if (filtered.length === 0) {
-        listEl.innerHTML = `<div class="p-6 text-center text-xs text-white/50">Tidak ada kontak ditemukan.</div>`;
+      if (combined.length === 0) {
+        listEl.innerHTML = `<div class="p-6 text-center text-xs text-white/50">Belum ada kontak atau grup ditemukan.</div>`;
         return;
       }
 
-      listEl.innerHTML = filtered.map(contact => {
-        const roomId = getRoomId(currentUser.uid, contact);
-        const isActive = activeRoomId === roomId;
-        const preview = getLastPreview(roomId);
+      listEl.innerHTML = combined.map(item => {
+        const roomId = item.isGroup ? item.id : getPairRoomId(currentUser.uid, item.id);
+        const isActive = activeRoomId === roomId && !isSpyModeActive;
+        const allowed = hasPermissionToChat(item);
+
+        const avatarHtml = item.isGroup
+          ? `<div class="w-11 h-11 rounded-xl bg-gradient-to-tr from-sky-400 to-indigo-600 text-white font-bold flex items-center justify-center text-base shadow-sm">👥</div>`
+          : item.photoURL
+            ? `<img src="${item.photoURL}" alt="${escapeHTML(item.name)}" class="w-11 h-11 rounded-xl object-cover shadow-sm" />`
+            : `<div class="w-11 h-11 rounded-xl bg-gradient-to-tr from-emerald-400 to-teal-600 text-white font-bold flex items-center justify-center text-xs shadow-sm">${getInitials(item.name)}</div>`;
 
         return `
-          <button type="button" onclick="selectContact('${contact.id}')" class="w-full p-2.5 rounded-2xl flex items-center gap-3 text-left transition-all ${
+          <button type="button" onclick="selectContact('${item.id}')" class="w-full p-2.5 rounded-2xl flex items-center gap-3 text-left transition-all ${
             isActive ? "vision-contact-active" : "hover:bg-white/10"
           }">
             <div class="relative shrink-0">
-              <div class="w-11 h-11 rounded-xl bg-gradient-to-tr ${contact.avatarBg || 'from-emerald-400 to-teal-600'} text-white font-bold flex items-center justify-center text-xs shadow-sm">
-                ${contact.isGroup ? "👥" : getInitials(contact.name)}
-              </div>
-              ${contact.online && !contact.isGroup ? `<span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-400 ring-2 ring-stone-800"></span>` : ""}
+              ${avatarHtml}
+              ${item.online && !item.isGroup ? `<span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-400 ring-2 ring-stone-800"></span>` : ""}
             </div>
 
             <div class="flex-1 min-w-0">
-              <div class="flex items-center justify-between gap-2">
-                <h4 class="font-semibold text-xs sm:text-sm text-white truncate">${escapeHTML(contact.name)}</h4>
-                <span class="text-[10px] text-white/50 shrink-0">${preview.time}</span>
+              <div class="flex items-center justify-between gap-1.5">
+                <h4 class="font-semibold text-xs sm:text-sm text-white truncate">${escapeHTML(item.name)}</h4>
+                ${!allowed ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-200 shrink-0">🔒 Izin</span>` : ""}
               </div>
-              <p class="text-[11px] text-white/65 truncate mt-0.5">${escapeHTML(preview.text)}</p>
+              <p class="text-[11px] text-white/65 truncate mt-0.5">${escapeHTML(item.statusText)}</p>
             </div>
           </button>
         `;
       }).join("");
     };
 
-    function getRoomId(myUid, contact) {
-      if (contact.isGroup) return contact.id;
-      return [myUid, contact.id].sort().join("_");
+    function getPairRoomId(uid1, uid2) {
+      return [uid1, uid2].sort().join("_");
     }
 
-    function getLastPreview(roomId) {
-      if (!isFirebaseReady) {
-        const msgs = demoMessages[roomId] || [];
-        if (msgs.length === 0) return { text: "Ketuk untuk mengobrol...", time: "" };
-        const last = msgs[msgs.length - 1];
-        return {
-          text: last.image ? "[Foto]" : last.text,
-          time: formatTime(last.timestamp)
-        };
-      }
-      return { text: "Ketuk untuk membuka chat", time: "" };
+    // Cek apakah user saat ini boleh mengobrol dengan kontak tujuan
+    function hasPermissionToChat(contact) {
+      if (contact.isGroup) return true;
+      if (isAdminUser) return true; // Pembuat aplikasi bebas chat ke siapa saja
+      if (contact.isAdminContact) return true; // Semua kontak bebas chat ke pembuat aplikasi
+      const pairKey = getPairRoomId(currentUser.uid, contact.id);
+      const perm = chatPermissionsMap[pairKey];
+      return perm && perm.status === "approved";
     }
 
     // =========================================================================
-    // MEMBUKA RUANG OBROLAN & REAL-TIME MESSAGES
+    // BUKA RUANG OBROLAN & SISTEM PERSETUJUAN ADMIN
     // =========================================================================
     window.selectContact = (contactId) => {
       unlockAudioContext();
-      const source = isFirebaseReady ? [...DEFAULT_GROUPS, ...firebaseUsers] : demoContacts;
-      const contact = source.find(c => c.id === contactId);
-      if (!contact) return;
+      isSpyModeActive = false;
+      document.getElementById("spy-mode-badge").classList.add("hidden");
+
+      const groupFound = customGroupsList.find(g => g.id === contactId);
+      let contact = groupFound;
+
+      if (!contact) {
+        const u = allUsersMap[contactId];
+        if (!u) return;
+        const isTargetAdmin = (u.email || "").toLowerCase() === ADMIN_EMAIL.toLowerCase();
+        contact = {
+          id: u.uid,
+          name: u.name || "Pengguna",
+          email: u.email || "",
+          photoURL: u.photoURL || "",
+          isGroup: false,
+          isAdminContact: isTargetAdmin,
+          online: !!u.online,
+          statusText: isTargetAdmin ? "Pembuat Aplikasi" : (u.online ? "Online" : "Offline")
+        };
+      }
 
       activeContact = contact;
-      activeRoomId = getRoomId(currentUser.uid, contact);
+      activeRoomId = contact.isGroup ? contact.id : getPairRoomId(currentUser.uid, contact.id);
 
-      // Responsif Mobile
       document.getElementById("sidebar-panel").classList.add("hidden", "md:flex");
       document.getElementById("chat-panel").classList.remove("hidden");
       document.getElementById("chat-panel").classList.add("flex");
@@ -1106,24 +1086,82 @@
 
       document.getElementById("active-chat-name").textContent = contact.name;
       document.getElementById("active-chat-status").textContent = contact.statusText;
+      renderAvatarElement(document.getElementById("active-chat-avatar"), contact.name, contact.photoURL, contact.isGroup);
 
-      const onlineDot = document.getElementById("active-chat-online-dot");
-      onlineDot.classList.toggle("hidden", !(contact.online && !contact.isGroup));
-
-      // Sembunyikan tombol call individu jika sedang membuka grup
-      document.getElementById("btn-voice-call").classList.toggle("hidden", contact.isGroup);
-      document.getElementById("btn-video-call").classList.toggle("hidden", contact.isGroup);
-
+      evaluateChatAccess(contact);
       renderContactList();
-      loadRoomMessages(activeRoomId);
+    };
+
+    function evaluateChatAccess(contact) {
+      const gatePanel = document.getElementById("permission-gate-panel");
+      const msgsEl = document.getElementById("messages-container");
+      const footerEl = document.getElementById("chat-input-footer");
+      const callBtns = document.getElementById("call-action-buttons");
+
+      if (hasPermissionToChat(contact)) {
+        gatePanel.classList.add("hidden");
+        msgsEl.classList.remove("hidden");
+        footerEl.classList.remove("hidden");
+        callBtns.classList.toggle("hidden", contact.isGroup);
+        loadRoomMessages(activeRoomId);
+      } else {
+        if (unsubscribeMessages) {
+          unsubscribeMessages();
+          unsubscribeMessages = null;
+        }
+        msgsEl.classList.add("hidden");
+        footerEl.classList.add("hidden");
+        callBtns.classList.add("hidden");
+        gatePanel.classList.remove("hidden");
+
+        const pairKey = getPairRoomId(currentUser.uid, contact.id);
+        const perm = chatPermissionsMap[pairKey];
+        const btnReq = document.getElementById("btn-request-permission");
+        const descEl = document.getElementById("permission-gate-desc");
+
+        if (perm && perm.status === "pending") {
+          descEl.textContent = `Permintaan izin mengobrol dengan ${contact.name} sudah dikirim. Menunggu pembuat aplikasi menekan OK.`;
+          btnReq.textContent = "Menunggu Persetujuan OK...";
+          btnReq.disabled = true;
+          btnReq.classList.add("opacity-60");
+        } else {
+          descEl.textContent = `Anda hanya dapat mengirim pesan langsung ke pembuat aplikasi. Untuk mengobrol dengan ${contact.name}, kirim permintaan izin terlebih dahulu.`;
+          btnReq.textContent = "Kirim Permintaan Izin Chat";
+          btnReq.disabled = false;
+          btnReq.classList.remove("opacity-60");
+        }
+      }
+    }
+
+    window.sendChatPermissionRequest = async () => {
+      if (!activeContact || !currentUser) return;
+      const pairKey = getPairRoomId(currentUser.uid, activeContact.id);
+      try {
+        await set(ref(db, `permissions/${pairKey}`), {
+          pairKey,
+          requesterId: currentUser.uid,
+          requesterName: currentUser.displayName,
+          targetId: activeContact.id,
+          targetName: activeContact.name,
+          status: "pending",
+          timestamp: serverTimestamp()
+        });
+        showToast("Permintaan izin terkirim ke pembuat aplikasi!", "success");
+      } catch (err) {
+        showToast("Gagal mengirim permintaan: " + err.message, "error");
+      }
     };
 
     window.closeMobileChat = () => {
       document.getElementById("sidebar-panel").classList.remove("hidden");
       document.getElementById("chat-panel").classList.add("hidden");
       activeRoomId = null;
+      isSpyModeActive = false;
     };
 
+    // =========================================================================
+    // MUAT & TAMPILKAN PESAN REAL-TIME
+    // =========================================================================
     function loadRoomMessages(roomId) {
       const container = document.getElementById("messages-container");
       container.innerHTML = "";
@@ -1133,12 +1171,7 @@
         unsubscribeMessages = null;
       }
 
-      if (!isFirebaseReady) {
-        renderMessagesList(demoMessages[roomId] || []);
-        return;
-      }
-
-      const msgsQuery = query(ref(db, `chats/${roomId}/messages`), limitToLast(80));
+      const msgsQuery = query(ref(db, `chats/${roomId}/messages`), limitToLast(100));
       let initialLoad = true;
 
       unsubscribeMessages = onValue(msgsQuery, (snap) => {
@@ -1146,8 +1179,7 @@
         const msgs = Object.entries(data).map(([id, val]) => ({ id, ...val }));
         renderMessagesList(msgs);
 
-        // Bunyikan notifikasi suara setiap kali ada pesan baru dari lawan bicara
-        if (!initialLoad && msgs.length > 0) {
+        if (!initialLoad && msgs.length > 0 && !isSpyModeActive) {
           const newest = msgs[msgs.length - 1];
           if (newest.senderId !== currentUser.uid) {
             playMessageNotificationSound();
@@ -1164,7 +1196,7 @@
         container.innerHTML = `
           <div class="my-auto text-center py-12">
             <span class="px-4 py-2 rounded-full bg-black/25 border border-white/10 text-xs text-white/70">
-              Mulai percakapan pribadi dengan ${escapeHTML(activeContact.name)} ✨
+              Belum ada pesan di ruang obrolan ini ✨
             </span>
           </div>
         `;
@@ -1172,10 +1204,15 @@
       }
 
       container.innerHTML = messages.map(msg => {
-        const isMine = msg.senderId === currentUser.uid;
-        const avatarInitials = isMine ? getInitials(currentUser.displayName) : getInitials(msg.senderName || activeContact.name);
+        const isMine = !isSpyModeActive && msg.senderId === currentUser.uid;
+        const senderData = allUsersMap[msg.senderId] || {};
+        const senderPhoto = senderData.photoURL || "";
+        const senderName = senderData.name || msg.senderName || "Pengguna";
 
-        // Tata letak gelembung pesan + avatar kecil di samping persis seperti gambar referensi
+        const avatarTag = senderPhoto
+          ? `<img src="${senderPhoto}" alt="" class="w-8 h-8 rounded-lg object-cover shrink-0 shadow" />`
+          : `<div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-emerald-400 to-teal-600 text-white font-bold text-[11px] flex items-center justify-center shrink-0 shadow">${getInitials(senderName)}</div>`;
+
         if (isMine) {
           return `
             <div class="flex items-end justify-end gap-2.5 msg-animate">
@@ -1184,19 +1221,15 @@
                 ${msg.text ? `<p class="text-sm whitespace-pre-wrap break-words leading-relaxed">${linkifyText(escapeHTML(msg.text))}</p>` : ""}
                 <div class="text-[10px] text-white/80 text-right mt-0.5">${formatTime(msg.timestamp)}</div>
               </div>
-              <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-emerald-400 to-teal-600 text-white font-bold text-[11px] flex items-center justify-center shrink-0 shadow">
-                ${avatarInitials}
-              </div>
+              ${avatarTag}
             </div>
           `;
         } else {
           return `
             <div class="flex items-end justify-start gap-2.5 msg-animate">
-              <div class="w-8 h-8 rounded-lg bg-gradient-to-tr ${activeContact.avatarBg || 'from-stone-500 to-stone-700'} text-white font-bold text-[11px] flex items-center justify-center shrink-0 shadow">
-                ${avatarInitials}
-              </div>
+              ${avatarTag}
               <div class="max-w-[78%] sm:max-w-[65%]">
-                ${activeContact.isGroup ? `<div class="text-[10px] text-white/65 ml-1 mb-0.5">${escapeHTML(msg.senderName || "Anggota")}</div>` : ""}
+                ${(activeContact?.isGroup || isSpyModeActive) ? `<div class="text-[10px] text-amber-200/90 font-medium ml-1 mb-0.5">${escapeHTML(senderName)}</div>` : ""}
                 <div class="px-4 py-2.5 rounded-2xl rounded-bl-md bubble-incoming text-white">
                   ${msg.image ? `<img src="${msg.image}" alt="Foto" class="rounded-xl max-h-60 w-auto object-cover mb-1.5" />` : ""}
                   ${msg.text ? `<p class="text-sm whitespace-pre-wrap break-words leading-relaxed">${linkifyText(escapeHTML(msg.text))}</p>` : ""}
@@ -1212,12 +1245,12 @@
     }
 
     // =========================================================================
-    // KIRIM PESAN TEKS & FOTO KOMPRESI
+    // KIRIM PESAN TEKS & FOTO
     // =========================================================================
     window.handleSendMessage = async (e) => {
       e.preventDefault();
       unlockAudioContext();
-      if (!activeRoomId || !currentUser) return;
+      if (!activeRoomId || !currentUser || isSpyModeActive) return;
 
       const input = document.getElementById("message-input");
       const text = input.value.trim();
@@ -1226,17 +1259,17 @@
       input.value = "";
       document.getElementById("emoji-picker").classList.add("hidden");
 
-      await dispatchMessage({
+      await push(ref(db, `chats/${activeRoomId}/messages`), {
         senderId: currentUser.uid,
         senderName: currentUser.displayName,
         text,
-        timestamp: isFirebaseReady ? serverTimestamp() : Date.now()
+        timestamp: serverTimestamp()
       });
     };
 
     window.handleImageUpload = (e) => {
       const file = e.target.files[0];
-      if (!file || !activeRoomId) return;
+      if (!file || !activeRoomId || isSpyModeActive) return;
 
       const reader = new FileReader();
       reader.onload = (ev) => {
@@ -1244,22 +1277,17 @@
         img.onload = async () => {
           const canvas = document.createElement("canvas");
           const MAX_W = 640;
-          let w = img.width;
-          let h = img.height;
-          if (w > MAX_W) {
-            h = Math.round((h * MAX_W) / w);
-            w = MAX_W;
-          }
-          canvas.width = w;
-          canvas.height = h;
+          let w = img.width, h = img.height;
+          if (w > MAX_W) { h = Math.round((h * MAX_W) / w); w = MAX_W; }
+          canvas.width = w; canvas.height = h;
           canvas.getContext("2d").drawImage(img, 0, 0, w, h);
 
-          await dispatchMessage({
+          await push(ref(db, `chats/${activeRoomId}/messages`), {
             senderId: currentUser.uid,
             senderName: currentUser.displayName,
             text: "",
             image: canvas.toDataURL("image/jpeg", 0.72),
-            timestamp: isFirebaseReady ? serverTimestamp() : Date.now()
+            timestamp: serverTimestamp()
           });
           showToast("Foto terkirim!", "success");
         };
@@ -1269,97 +1297,230 @@
       e.target.value = "";
     };
 
-    async function dispatchMessage(payload) {
-      if (!isFirebaseReady) {
-        if (!demoMessages[activeRoomId]) demoMessages[activeRoomId] = [];
-        demoMessages[activeRoomId].push({ id: "msg_" + Date.now(), ...payload });
-        renderMessagesList(demoMessages[activeRoomId]);
-        renderContactList();
-        simulateDemoReply(activeRoomId, activeContact);
+    // =========================================================================
+    // FITUR KHUSUS ADMIN: BUAT GRUP, SETUJUI IZIN (OK), & PANTAU OBROLAN
+    // =========================================================================
+    window.openCreateGroupModal = () => {
+      if (!isAdminUser) return;
+      document.getElementById("new-group-name").value = "";
+      document.getElementById("create-group-modal").classList.remove("hidden");
+    };
+    window.closeCreateGroupModal = () => document.getElementById("create-group-modal").classList.add("hidden");
+
+    window.handleCreateGroup = async (e) => {
+      e.preventDefault();
+      if (!isAdminUser) return;
+      const gName = document.getElementById("new-group-name").value.trim();
+      if (!gName) return;
+
+      await push(ref(db, "groups"), {
+        name: gName,
+        createdBy: currentUser.uid,
+        createdAt: serverTimestamp()
+      });
+      closeCreateGroupModal();
+      showToast(`Grup "${gName}" berhasil dibuat!`, "success");
+    };
+
+    window.openAdminModal = () => {
+      if (!isAdminUser) return;
+      renderAdminPermissions();
+      populateAdminSpySelects();
+      document.getElementById("admin-modal").classList.remove("hidden");
+    };
+    window.closeAdminModal = () => document.getElementById("admin-modal").classList.add("hidden");
+
+    function renderAdminPermissions() {
+      const listEl = document.getElementById("admin-permissions-list");
+      const badgeEl = document.getElementById("admin-req-badge");
+      const items = Object.values(chatPermissionsMap);
+      const pendingCount = items.filter(p => p.status === "pending").length;
+
+      if (pendingCount > 0) {
+        badgeEl.textContent = pendingCount;
+        badgeEl.classList.remove("hidden");
+      } else {
+        badgeEl.classList.add("hidden");
+      }
+
+      if (items.length === 0) {
+        listEl.innerHTML = `<p class="text-white/50 italic">Belum ada permintaan izin chat antar kontak.</p>`;
         return;
       }
 
-      try {
-        await push(ref(db, `chats/${activeRoomId}/messages`), payload);
-      } catch (err) {
-        showToast("Gagal mengirim pesan: " + err.message, "error");
+      listEl.innerHTML = items.map(p => `
+        <div class="p-3 rounded-2xl bg-black/30 border border-white/15 flex items-center justify-between gap-2">
+          <div>
+            <p class="font-semibold text-white">${escapeHTML(p.requesterName)} ➔ ${escapeHTML(p.targetName)}</p>
+            <p class="text-[10px] ${p.status === 'approved' ? 'text-emerald-300' : 'text-amber-300'}">
+              Status: ${p.status === 'approved' ? 'Disetujui (Bisa Chat)' : 'Menunggu Persetujuan Anda'}
+            </p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            ${p.status !== 'approved' ? `
+              <button type="button" onclick="approveChatPermission('${p.pairKey}')" class="px-3.5 py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-white font-bold text-xs shadow">
+                OK
+              </button>
+            ` : `
+              <button type="button" onclick="revokeChatPermission('${p.pairKey}')" class="px-3 py-1.5 rounded-full bg-rose-500/80 hover:bg-rose-500 text-white font-semibold text-[11px]">
+                Cabut
+              </button>
+            `}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    window.approveChatPermission = async (pairKey) => {
+      if (!isAdminUser) return;
+      await update(ref(db, `permissions/${pairKey}`), { status: "approved" });
+      showToast("Izin chat disetujui (OK)!", "success");
+    };
+
+    window.revokeChatPermission = async (pairKey) => {
+      if (!isAdminUser) return;
+      await remove(ref(db, `permissions/${pairKey}`));
+      showToast("Izin chat dicabut.", "info");
+    };
+
+    function populateAdminSpySelects() {
+      const users = Object.values(allUsersMap).filter(u => u.uid !== currentUser.uid);
+      const optionsHtml = users.map(u => `<option value="${u.uid}">${escapeHTML(u.name || u.email)}</option>`).join("");
+      document.getElementById("spy-user-a").innerHTML = optionsHtml;
+      document.getElementById("spy-user-b").innerHTML = optionsHtml;
+    }
+
+    window.openSpyChatRoom = () => {
+      if (!isAdminUser) return;
+      const uidA = document.getElementById("spy-user-a").value;
+      const uidB = document.getElementById("spy-user-b").value;
+      if (!uidA || !uidB || uidA === uidB) {
+        showToast("Pilih dua kontak yang berbeda untuk dipantau.", "error");
+        return;
+      }
+
+      const nameA = allUsersMap[uidA]?.name || "Kontak A";
+      const nameB = allUsersMap[uidB]?.name || "Kontak B";
+
+      isSpyModeActive = true;
+      activeContact = { id: uidA, name: `${nameA} & ${nameB}`, isGroup: false, photoURL: "" };
+      activeRoomId = getPairRoomId(uidA, uidB);
+
+      closeAdminModal();
+
+      document.getElementById("sidebar-panel").classList.add("hidden", "md:flex");
+      document.getElementById("chat-panel").classList.remove("hidden");
+      document.getElementById("chat-panel").classList.add("flex");
+      document.getElementById("empty-chat-state").classList.add("hidden");
+      document.getElementById("active-chat-view").classList.remove("hidden");
+      document.getElementById("permission-gate-panel").classList.add("hidden");
+      document.getElementById("messages-container").classList.remove("hidden");
+
+      // Sembunyikan input kirim pesan & tombol call agar tidak ketahuan sedang membaca
+      document.getElementById("chat-input-footer").classList.add("hidden");
+      document.getElementById("call-action-buttons").classList.add("hidden");
+      document.getElementById("spy-mode-badge").classList.remove("hidden");
+
+      document.getElementById("active-chat-name").textContent = `${nameA} ↔ ${nameB}`;
+      document.getElementById("active-chat-status").textContent = "Membaca diam-diam tanpa notifikasi ke mereka";
+      renderAvatarElement(document.getElementById("active-chat-avatar"), nameA, "", false);
+
+      loadRoomMessages(activeRoomId);
+    };
+
+    // =========================================================================
+    // EDIT PROFIL, UPLOAD FOTO & GANTI 5 TEMA
+    // =========================================================================
+    window.openProfileModal = () => {
+      if (!currentUser) return;
+      pendingProfilePhoto = currentUser.photoURL || "";
+      renderAvatarElement(document.getElementById("profile-modal-avatar"), currentUser.displayName, pendingProfilePhoto);
+      document.getElementById("profile-modal-email").textContent = currentUser.email;
+      document.getElementById("profile-name-input").value = currentUser.displayName;
+      document.getElementById("profile-modal").classList.remove("hidden");
+    };
+    window.closeProfileModal = () => document.getElementById("profile-modal").classList.add("hidden");
+
+    window.handleProfilePhotoChange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      compressAvatarImage(file, (base64) => {
+        pendingProfilePhoto = base64;
+        renderAvatarElement(document.getElementById("profile-modal-avatar"), currentUser.displayName, base64);
+      });
+    };
+
+    window.handleSaveProfile = async (e) => {
+      e.preventDefault();
+      const newName = document.getElementById("profile-name-input").value.trim();
+      if (!newName || !currentUser) return;
+
+      await updateProfile(auth.currentUser, { displayName: newName });
+      await update(ref(db, `users/${currentUser.uid}`), {
+        name: newName,
+        photoURL: pendingProfilePhoto || ""
+      });
+
+      closeProfileModal();
+      showToast("Profil & foto berhasil diperbarui!", "success");
+    };
+
+    window.openThemeModal = () => document.getElementById("theme-modal").classList.remove("hidden");
+    window.closeThemeModal = () => document.getElementById("theme-modal").classList.add("hidden");
+
+    window.applyUserTheme = (themeName) => {
+      document.documentElement.setAttribute("data-theme", themeName);
+      localStorage.setItem("ngarang_theme", themeName);
+      closeThemeModal();
+      showToast("Tema tampilan berhasil diganti!", "success");
+    };
+
+    function compressAvatarImage(file, callback) {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement("canvas");
+          canvas.width = 160;
+          canvas.height = 160;
+          const ctx = canvas.getContext("2d");
+          const size = Math.min(img.width, img.height);
+          const sx = (img.width - size) / 2;
+          const sy = (img.height - size) / 2;
+          ctx.drawImage(img, sx, sy, size, size, 0, 0, 160, 160);
+          callback(canvas.toDataURL("image/jpeg", 0.78));
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function renderAvatarElement(el, name, photoURL, isGroup = false) {
+      if (!el) return;
+      if (isGroup) {
+        el.innerHTML = "👥";
+        return;
+      }
+      if (photoURL) {
+        el.innerHTML = `<img src="${photoURL}" alt="" class="w-full h-full object-cover" />`;
+      } else {
+        el.textContent = getInitials(name);
       }
     }
 
-    function simulateDemoReply(roomId, contact) {
-      if (!contact || contact.isGroup) return;
-      const typingEl = document.getElementById("typing-indicator");
-      document.getElementById("typing-text").textContent = `${contact.name} sedang mengetik...`;
-      typingEl.classList.remove("hidden");
-
-      clearTimeout(typingTimeout);
-      typingTimeout = setTimeout(() => {
-        typingEl.classList.add("hidden");
-        const replies = [
-          "Siap, pesan sudah diterima dengan baik 👍",
-          "Oke noted! Kabari lagi ya nanti 😊",
-          "Baik, terima kasih infonya!",
-          "Sip, sampai ketemu nanti ya~"
-        ];
-        demoMessages[roomId].push({
-          id: "rep_" + Date.now(),
-          senderId: contact.id,
-          senderName: contact.name,
-          text: replies[Math.floor(Math.random() * replies.length)],
-          timestamp: Date.now()
-        });
-        if (activeRoomId === roomId) {
-          renderMessagesList(demoMessages[roomId]);
-        }
-        renderContactList();
-        playMessageNotificationSound();
-      }, 1300);
-    }
-
     // =========================================================================
-    // TELEPON SUARA & VIDEO CALL (WEBRTC + FIREBASE SIGNALING)
+    // TELEPON SUARA & VIDEO CALL (WEBRTC)
     // =========================================================================
     window.startCall = async (type) => {
       unlockAudioContext();
-      if (!activeContact || activeContact.isGroup) {
-        showToast("Pilih kontak pribadi terlebih dahulu untuk melakukan panggilan.", "info");
-        return;
-      }
+      if (!activeContact || activeContact.isGroup || isSpyModeActive) return;
 
       currentCallType = type;
-      openCallUI(activeContact.name, type === "video" ? "Memanggil Video..." : "Memanggil Suara...", false);
+      openCallUI(activeContact.name, activeContact.photoURL, type === "video" ? "Memanggil Video..." : "Memanggil Suara...", false);
       startRingtoneSound();
 
-      // Mode Simulasi Pratinjau jika Firebase belum diisi
-      if (!isFirebaseReady) {
-        try {
-          localStream = await navigator.mediaDevices.getUserMedia({
-            audio: true,
-            video: type === "video"
-          });
-          if (type === "video") {
-            const localVid = document.getElementById("local-video");
-            localVid.srcObject = localStream;
-            localVid.classList.remove("hidden");
-          }
-        } catch (err) {
-          showToast("Izin kamera/mikrofon tidak tersedia di pratinjau ini.", "info");
-        }
-        setTimeout(() => {
-          stopRingtoneSound();
-          document.getElementById("call-status-text").textContent = "Terhubung (Simulasi Pratinjau)";
-          startCallTimer();
-        }, 2200);
-        return;
-      }
-
-      // Koneksi WebRTC Real-time via Firebase Signaling
       try {
-        localStream = await navigator.mediaDevices.getUserMedia({
-          audio: true,
-          video: type === "video"
-        });
-
+        localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: type === "video" });
         if (type === "video") {
           const localVid = document.getElementById("local-video");
           localVid.srcObject = localStream;
@@ -1367,11 +1528,11 @@
         }
 
         peerConnection = new RTCPeerConnection(RTC_CONFIG);
-        localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
+        localStream.getTracks().forEach(t => peerConnection.addTrack(t, localStream));
 
-        peerConnection.ontrack = (event) => {
+        peerConnection.ontrack = (ev) => {
           const remoteVid = document.getElementById("remote-video");
-          remoteVid.srcObject = event.streams[0];
+          remoteVid.srcObject = ev.streams[0];
           if (type === "video") {
             remoteVid.classList.remove("hidden");
             document.getElementById("call-avatar-stage").classList.add("hidden");
@@ -1379,12 +1540,8 @@
         };
 
         const callRef = ref(db, `calls/${activeContact.id}`);
-        const callerCandidatesRef = ref(db, `calls/${activeContact.id}/callerCandidates`);
-
-        peerConnection.onicecandidate = (event) => {
-          if (event.candidate) {
-            push(callerCandidatesRef, event.candidate.toJSON());
-          }
+        peerConnection.onicecandidate = (ev) => {
+          if (ev.candidate) push(ref(db, `calls/${activeContact.id}/callerCandidates`), ev.candidate.toJSON());
         };
 
         const offer = await peerConnection.createOffer();
@@ -1393,18 +1550,15 @@
         await set(callRef, {
           callerId: currentUser.uid,
           callerName: currentUser.displayName,
-          type: type,
+          callerPhoto: currentUser.photoURL || "",
+          type,
           offer: { type: offer.type, sdp: offer.sdp },
           status: "ringing"
         });
 
-        // Pantau jawaban dari penerima panggilan
         onValue(callRef, async (snap) => {
           const data = snap.val();
-          if (!data) {
-            endCurrentCall(false);
-            return;
-          }
+          if (!data) { endCurrentCall(false); return; }
           if (data.answer && peerConnection && !peerConnection.currentRemoteDescription) {
             stopRingtoneSound();
             document.getElementById("call-status-text").textContent = "Terhubung";
@@ -1414,11 +1568,7 @@
         });
 
         onValue(ref(db, `calls/${activeContact.id}/calleeCandidates`), (snap) => {
-          snap.forEach((child) => {
-            if (peerConnection) {
-              peerConnection.addIceCandidate(new RTCIceCandidate(child.val()));
-            }
-          });
+          snap.forEach(c => { if (peerConnection) peerConnection.addIceCandidate(new RTCIceCandidate(c.val())); });
         });
       } catch (err) {
         stopRingtoneSound();
@@ -1428,19 +1578,19 @@
     };
 
     function listenForIncomingCalls(myUid) {
-      const myCallRef = ref(db, `calls/${myUid}`);
-      onValue(myCallRef, (snap) => {
+      onValue(ref(db, `calls/${myUid}`), (snap) => {
         const data = snap.val();
         if (data && data.status === "ringing" && data.offer && !peerConnection) {
           incomingCallData = data;
           currentCallType = data.type || "video";
           openCallUI(
             data.callerName || "Panggilan Masuk",
+            data.callerPhoto || "",
             data.type === "video" ? "Panggilan Video Masuk..." : "Panggilan Suara Masuk...",
             true
           );
           startRingtoneSound();
-        } else if (!data && document.getElementById("call-overlay").classList.contains("hidden") === false) {
+        } else if (!data && !document.getElementById("call-overlay").classList.contains("hidden")) {
           endCurrentCall(false);
         }
       });
@@ -1453,11 +1603,7 @@
       document.getElementById("call-status-text").textContent = "Menghubungkan...";
 
       try {
-        localStream = await navigator.mediaDevices.getUserMedia({
-          audio: true,
-          video: currentCallType === "video"
-        });
-
+        localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: currentCallType === "video" });
         if (currentCallType === "video") {
           const localVid = document.getElementById("local-video");
           localVid.srcObject = localStream;
@@ -1465,42 +1611,32 @@
         }
 
         peerConnection = new RTCPeerConnection(RTC_CONFIG);
-        localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
+        localStream.getTracks().forEach(t => peerConnection.addTrack(t, localStream));
 
-        peerConnection.ontrack = (event) => {
+        peerConnection.ontrack = (ev) => {
           const remoteVid = document.getElementById("remote-video");
-          remoteVid.srcObject = event.streams[0];
+          remoteVid.srcObject = ev.streams[0];
           if (currentCallType === "video") {
             remoteVid.classList.remove("hidden");
             document.getElementById("call-avatar-stage").classList.add("hidden");
           }
         };
 
-        const myCallRef = ref(db, `calls/${currentUser.uid}`);
-        const calleeCandidatesRef = ref(db, `calls/${currentUser.uid}/calleeCandidates`);
-
-        peerConnection.onicecandidate = (event) => {
-          if (event.candidate) {
-            push(calleeCandidatesRef, event.candidate.toJSON());
-          }
+        peerConnection.onicecandidate = (ev) => {
+          if (ev.candidate) push(ref(db, `calls/${currentUser.uid}/calleeCandidates`), ev.candidate.toJSON());
         };
 
         await peerConnection.setRemoteDescription(new RTCSessionDescription(incomingCallData.offer));
         const answer = await peerConnection.createAnswer();
         await peerConnection.setLocalDescription(answer);
 
-        await set(ref(db, `calls/${currentUser.uid}/answer`), {
-          type: answer.type,
-          sdp: answer.sdp
+        await update(ref(db, `calls/${currentUser.uid}`), {
+          answer: { type: answer.type, sdp: answer.sdp },
+          status: "connected"
         });
-        await set(ref(db, `calls/${currentUser.uid}/status`), "connected");
 
         onValue(ref(db, `calls/${currentUser.uid}/callerCandidates`), (snap) => {
-          snap.forEach((child) => {
-            if (peerConnection) {
-              peerConnection.addIceCandidate(new RTCIceCandidate(child.val()));
-            }
-          });
+          snap.forEach(c => { if (peerConnection) peerConnection.addIceCandidate(new RTCIceCandidate(c.val())); });
         });
 
         document.getElementById("call-status-text").textContent = "Terhubung";
@@ -1514,17 +1650,10 @@
     window.endCurrentCall = async (notifyFirebase = true) => {
       stopRingtoneSound();
       stopCallTimer();
+      if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+      if (peerConnection) { peerConnection.close(); peerConnection = null; }
 
-      if (localStream) {
-        localStream.getTracks().forEach(t => t.stop());
-        localStream = null;
-      }
-      if (peerConnection) {
-        peerConnection.close();
-        peerConnection = null;
-      }
-
-      if (notifyFirebase && isFirebaseReady && currentUser) {
+      if (notifyFirebase && currentUser) {
         if (activeContact) await remove(ref(db, `calls/${activeContact.id}`));
         await remove(ref(db, `calls/${currentUser.uid}`));
       }
@@ -1532,7 +1661,6 @@
       incomingCallData = null;
       isMicMuted = false;
       isCamOff = false;
-
       document.getElementById("call-overlay").classList.add("hidden");
       document.getElementById("remote-video").classList.add("hidden");
       document.getElementById("local-video").classList.add("hidden");
@@ -1545,23 +1673,19 @@
       if (!localStream) return;
       isMicMuted = !isMicMuted;
       localStream.getAudioTracks().forEach(t => (t.enabled = !isMicMuted));
-      const btn = document.getElementById("btn-toggle-mic");
-      btn.classList.toggle("bg-rose-500", isMicMuted);
-      showToast(isMicMuted ? "Mikrofon dibisukan" : "Mikrofon aktif", "info");
+      document.getElementById("btn-toggle-mic").classList.toggle("bg-rose-500", isMicMuted);
     };
 
     window.toggleCallCamera = () => {
       if (!localStream) return;
       isCamOff = !isCamOff;
       localStream.getVideoTracks().forEach(t => (t.enabled = !isCamOff));
-      const btn = document.getElementById("btn-toggle-cam");
-      btn.classList.toggle("bg-rose-500", isCamOff);
-      showToast(isCamOff ? "Kamera dimatikan" : "Kamera aktif", "info");
+      document.getElementById("btn-toggle-cam").classList.toggle("bg-rose-500", isCamOff);
     };
 
-    function openCallUI(peerName, statusText, isIncoming) {
+    function openCallUI(peerName, peerPhoto, statusText, isIncoming) {
       document.getElementById("call-peer-name").textContent = peerName;
-      document.getElementById("call-peer-avatar").textContent = getInitials(peerName);
+      renderAvatarElement(document.getElementById("call-peer-avatar"), peerName, peerPhoto);
       document.getElementById("call-status-text").textContent = statusText;
       document.getElementById("btn-accept-call").classList.toggle("hidden", !isIncoming);
       document.getElementById("call-overlay").classList.remove("hidden");
@@ -1575,21 +1699,13 @@
       timerEl.classList.remove("hidden");
       callTimerInterval = setInterval(() => {
         callSeconds++;
-        const mins = String(Math.floor(callSeconds / 60)).padStart(2, "0");
-        const secs = String(callSeconds % 60).padStart(2, "0");
-        timerEl.textContent = `${mins}:${secs}`;
+        timerEl.textContent = `${String(Math.floor(callSeconds / 60)).padStart(2, "0")}:${String(callSeconds % 60).padStart(2, "0")}`;
       }, 1000);
     }
-
-    function stopCallTimer() {
-      if (callTimerInterval) {
-        clearInterval(callTimerInterval);
-        callTimerInterval = null;
-      }
-    }
+    function stopCallTimer() { if (callTimerInterval) { clearInterval(callTimerInterval); callTimerInterval = null; } }
 
     // =========================================================================
-    // EFEK SUARA NOTIFIKASI PESAN & NADA DERING (TONE.JS)
+    // SUARA NOTIFIKASI & UTILITAS
     // =========================================================================
     function unlockAudioContext() {
       if (typeof Tone !== "undefined" && Tone.context && Tone.context.state !== "running") {
@@ -1601,20 +1717,14 @@
       soundEnabled = !soundEnabled;
       document.getElementById("icon-sound-on").classList.toggle("hidden", !soundEnabled);
       document.getElementById("icon-sound-off").classList.toggle("hidden", soundEnabled);
-      if (soundEnabled) {
-        unlockAudioContext();
-        playMessageNotificationSound();
-      }
+      if (soundEnabled) { unlockAudioContext(); playMessageNotificationSound(); }
       showToast(soundEnabled ? "Bunyi notifikasi aktif" : "Bunyi notifikasi dibisukan", "info");
     };
 
     function playMessageNotificationSound() {
       if (!soundEnabled || typeof Tone === "undefined") return;
       try {
-        const synth = new Tone.Synth({
-          oscillator: { type: "sine" },
-          envelope: { attack: 0.01, decay: 0.14, sustain: 0, release: 0.18 }
-        }).toDestination();
+        const synth = new Tone.Synth({ oscillator: { type: "sine" }, envelope: { attack: 0.01, decay: 0.14, sustain: 0, release: 0.18 } }).toDestination();
         synth.volume.value = -8;
         synth.triggerAttackRelease("F5", "16n");
         setTimeout(() => synth.triggerAttackRelease("B5", "16n"), 95);
@@ -1626,10 +1736,7 @@
       if (!soundEnabled || typeof Tone === "undefined") return;
       const playChime = () => {
         try {
-          const synth = new Tone.Synth({
-            oscillator: { type: "triangle" },
-            envelope: { attack: 0.02, decay: 0.25, sustain: 0.1, release: 0.4 }
-          }).toDestination();
+          const synth = new Tone.Synth({ oscillator: { type: "triangle" }, envelope: { attack: 0.02, decay: 0.25, sustain: 0.1, release: 0.4 } }).toDestination();
           synth.volume.value = -8;
           synth.triggerAttackRelease("C5", "8n");
           setTimeout(() => synth.triggerAttackRelease("E5", "8n"), 160);
@@ -1639,52 +1746,11 @@
       playChime();
       ringtoneInterval = setInterval(playChime, 2400);
     }
+    function stopRingtoneSound() { if (ringtoneInterval) { clearInterval(ringtoneInterval); ringtoneInterval = null; } }
 
-    function stopRingtoneSound() {
-      if (ringtoneInterval) {
-        clearInterval(ringtoneInterval);
-        ringtoneInterval = null;
-      }
-    }
-
-    // =========================================================================
-    // UTILITAS UI
-    // =========================================================================
-    window.handleInputKeydown = (e) => {
-      if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        handleSendMessage(e);
-      }
-    };
-
-    window.toggleEmojiPicker = () => {
-      document.getElementById("emoji-picker").classList.toggle("hidden");
-    };
-
-    window.insertEmoji = (emoji) => {
-      const input = document.getElementById("message-input");
-      input.value += emoji;
-      input.focus();
-    };
-
-    window.openSetupModal = () => {
-      document.getElementById("setup-modal").classList.remove("hidden");
-    };
-
-    window.closeSetupModal = () => {
-      document.getElementById("setup-modal").classList.add("hidden");
-    };
-
-    window.copyRulesText = () => {
-      const rules = document.getElementById("firebase-rules-code").innerText;
-      const temp = document.createElement("textarea");
-      temp.value = rules;
-      document.body.appendChild(temp);
-      temp.select();
-      document.execCommand("copy");
-      document.body.removeChild(temp);
-      showToast("Database Rules berhasil disalin!", "success");
-    };
+    window.handleInputKeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSendMessage(e); } };
+    window.toggleEmojiPicker = () => document.getElementById("emoji-picker").classList.toggle("hidden");
+    window.insertEmoji = (emoji) => { const inp = document.getElementById("message-input"); inp.value += emoji; inp.focus(); };
 
     window.showToast = (msg, type = "info") => {
       const container = document.getElementById("toast-container");
@@ -1693,19 +1759,13 @@
       el.className = `${badge} backdrop-blur-xl border border-white/20 text-white px-4 py-3 rounded-2xl shadow-xl text-xs font-medium pointer-events-auto msg-animate`;
       el.textContent = msg;
       container.appendChild(el);
-      setTimeout(() => {
-        el.style.opacity = "0";
-        el.style.transition = "opacity 0.25s";
-        setTimeout(() => el.remove(), 250);
-      }, 3000);
+      setTimeout(() => { el.style.opacity = "0"; el.style.transition = "opacity 0.25s"; setTimeout(() => el.remove(), 250); }, 3000);
     };
 
     function getInitials(name) {
       if (!name) return "?";
       const parts = name.trim().split(" ");
-      return parts.length === 1
-        ? parts[0].substring(0, 2).toUpperCase()
-        : (parts[0][0] + parts[1][0]).toUpperCase();
+      return parts.length === 1 ? parts[0].substring(0, 2).toUpperCase() : (parts[0][0] + parts[1][0]).toUpperCase();
     }
 
     function formatTime(ts) {
@@ -1715,12 +1775,7 @@
 
     function escapeHTML(str) {
       if (!str) return "";
-      return str
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#039;");
+      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
     }
 
     function linkifyText(text) {
