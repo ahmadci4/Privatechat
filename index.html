@@ -1028,16 +1028,17 @@
       import {getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
       import {getDatabase, ref, set, get, push, update, remove, onValue, off} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-      // KONFIGURASI FIREBASE PROYEK ANDA
-      const firebaseConfig = {
-        apiKey: "AIzaSyDummyReplaceIfNeeded",
-        authDomain: "private-chat-b102f.firebaseapp.com",
-        databaseURL: "https://private-chat-b102f-default-rtdb.asia-southeast1.firebasedatabase.app",
-        projectId: "private-chat-b102f",
-        storageBucket: "private-chat-b102f.appspot.com",
-        messagingSenderId: "844615862591",
-        appId: "1:844615862591:web:7b92c46c9e52b20b88f131"
-      };
+     // KONFIGURASI FIREBASE PROYEK ANDA
+    const firebaseConfig = {
+    apiKey: "AIzaSyBkZlhPrLWp8TJZv2JdXS43ojiDOQhpibA",
+    authDomain: "private-chat-b102f.firebaseapp.com",
+    databaseURL: "https://private-chat-b102f-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "private-chat-b102f",
+    storageBucket: "private-chat-b102f.firebasestorage.app",
+    messagingSenderId: "976028589694",
+    appId: "1:976028589694:web:36cad31876802122ab822f",
+    measurementId: "G-H7PVR28G45"
+  };
 
       // Ambil apiKey otomatis dari proyek jika sudah tersimpan di localStorage atau gunakan kunci aktif
       const savedApiKey = localStorage.getItem("ngarang_fb_apikey");
