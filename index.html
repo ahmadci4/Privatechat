@@ -2063,7 +2063,7 @@
           : `<p class="text-slate-400">Belum ada permintaan izin chat antar kontak.</p>`;
 
         // 2. Dropdown Pantau Obrolan & 3. Hapus Kontak
-        const others = Object.values(allUsers).filter(u => u.email !== ADMIN_EMAIL);
+        const others = Object.values(allUsers).filter(u => u.uid !== currentUser.uid);
         const opts = others.map(u => `<option value="${u.uid}">${u.name}</option>`).join("");
         document.getElementById("spy-user-a").innerHTML = opts;
         document.getElementById("spy-user-b").innerHTML = opts;
