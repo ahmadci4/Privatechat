@@ -1098,6 +1098,7 @@
         import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
         import {getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
         import {getDatabase, ref, set, get, push, update, remove, onValue, off} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+        import {getMessaging, getToken} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
 
         // KONFIGURASI FIREBASE ASLI PROYEK ANDA
         const firebaseConfig = {
@@ -1337,6 +1338,7 @@
           document.getElementById("todo-date-input").value = todayStr;
 
           initRealtimeListeners();
+          setupPushNotifications(user.uid);
           lucide.createIcons();
         });
 
@@ -2549,6 +2551,81 @@
           navigator.serviceWorker.register("./sw.js").catch(() => { });
         }
         lucide.createIcons();
+        // ================= SISTEM TOKEN & ANTREAN NOTIFIKASI PUSH (FCM) =================
+        const VAPID_PUBLIC_KEY = "BH7WZLFMwS-2X7p-jyauJE1lhq6Eooy8KziB7tpkQNXA8qDPEpTT80exala0ueGBREzWsPn4wUr7-1PQsxGr3Gs";
+
+        async function setupPushNotifications(uid) {
+          try {
+            if (!("Notification" in window) || !("serviceWorker" in navigator)) return;
+            const perm = await Notification.requestPermission();
+            if (perm !== "granted") return;
+
+            const reg = await navigator.serviceWorker.register("./sw.js");
+            await navigator.serviceWorker.ready;
+
+            const messaging = getMessaging(app);
+            const token = await getToken(messaging, {
+              vapidKey: VAPID_PUBLIC_KEY,
+              serviceWorkerRegistration: reg
+            });
+
+            if (token) {
+              await update(ref(db, "users/" + uid), {
+                fcmToken: token,
+                tokenUpdatedAt: Date.now()
+              });
+            }
+          } catch (err) {
+            console.log("Info Push Token:", err.message);
+          }
+        }
+
+        // Helper mencatat antrean notifikasi saat mengirim pesan / panggilan
+        async function queueBackgroundPush(targetUid, title, body) {
+          if (!targetUid || targetUid === currentUser?.uid) return;
+          const targetUser = allUsers[targetUid];
+          if (!targetUser || !targetUser.fcmToken) return;
+
+          await push(ref(db, "push_queue"), {
+            toUid: targetUid,
+            token: targetUser.fcmToken,
+            title,
+            body,
+            url: "/Privatechat/index.html",
+            createdAt: Date.now()
+          });
+        }
+
+        // Hubungkan otomatis ke pengiriman pesan teks, gambar & panggilan
+        const _origSendText = window.sendTextMessage;
+        window.sendTextMessage = async () => {
+          const input = document.getElementById("chat-message-input");
+          const previewText = input.value.trim();
+          const target = activeChatTarget;
+          await _origSendText();
+          if (previewText && target && target.type === "direct") {
+            queueBackgroundPush(target.uid, `Pesan dari ${currentUser.name}`, previewText);
+          }
+        };
+
+        const _origSendImg = window.sendChatImage;
+        window.sendChatImage = async (e) => {
+          const target = activeChatTarget;
+          await _origSendImg(e);
+          if (target && target.type === "direct") {
+            queueBackgroundPush(target.uid, `Foto dari ${currentUser.name}`, "📷 Mengirim sebuah gambar");
+          }
+        };
+
+        const _origStartCall = window.startCall;
+        window.startCall = async (mode) => {
+          const target = activeChatTarget;
+          await _origStartCall(mode);
+          if (target && target.type === "direct") {
+            const label = mode === "video" ? "📹 Video Call Masuk..." : "📞 Panggilan Suara Masuk...";
+            queueBackgroundPush(target.uid, currentUser.name, label);
+          }
+        };
       </script>
       </body>
       </html>
