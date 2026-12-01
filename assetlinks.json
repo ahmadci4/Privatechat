@@ -2,7 +2,7 @@
       "relation": ["delegate_permission/common.handle_all_urls"],
       "target": {
         "namespace": "android_app",
-        "package_name": "io.github.ahmadci4.twa",
-        "sha256_cert_fingerprints": ["63:79:F1:14:42:65:15:6C:16:DC:48:31:E1:01:57:1E:41:8D:82:40:C8:A2:46:9B:0C:40:C3:5D:5E:8B:87:FB"]
+        "package_name": "io.github.ahmadci4.twa.privatechat",
+        "sha256_cert_fingerprints": ["BA:35:97:63:31:D2:3F:3D:BA:03:7A:B2:AC:76:4F:05:DC:46:7F:23:74:E5:BE:63:44:B6:80:D4:A2:EC:44:45"]
       }
     }]
