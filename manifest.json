@@ -1,13 +1,13 @@
 {
   "name": "Aplikasi Ngarang-Ngarang",
-  "short_name": "NgarangChat",
-  "description": "Ruang obrolan, suara, dan video call pribadi Aplikasi Ngarang-Ngarang",
-  "start_url": "./index.html",
-  "scope": "./",
+  "short_name": "NgarangApp",
+  "description": "Chat Pribadi, Keuangan, Hutang, To-Do & Story",
+  "start_url": "/Privatechat/index.html",
+  "scope": "/Privatechat/",
   "display": "standalone",
-  "orientation": "portrait-primary",
-  "background_color": "#14110e",
-  "theme_color": "#14110e",
+  "orientation": "portrait",
+  "background_color": "#0072ff",
+  "theme_color": "#0072ff",
   "icons": [
     {
       "src": "images/logo.png",
