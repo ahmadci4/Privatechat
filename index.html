@@ -1593,6 +1593,90 @@
 
           closeModal("modal-add-contact");
         };
+        // ================= IMPOR BANYAK KONTAK SEKALIGUS =================
+        async function batchSaveContacts(entries) {
+          if (!entries.length) return showToast("Tidak ada data kontak valid yang terbaca.");
+          const updates = {};
+          const existingPhones = new Set(Object.values(mySavedContacts).map(c => c.phone).filter(Boolean));
+          const existingEmails = new Set(Object.values(mySavedContacts).map(c => c.email).filter(Boolean));
+          let addedCount = 0;
+
+          entries.forEach((item, idx) => {
+            const alias = String(item.alias || "").trim();
+            const phone = normalizePhone(item.phone);
+            const email = String(item.email || "").trim().toLowerCase();
+            if (!alias || (!phone && !email)) return;
+            // Lewati jika nomor HP atau email sudah pernah disimpan
+            if ((phone && existingPhones.has(phone)) || (email && existingEmails.has(email))) return;
+
+            const newKey = push(ref(db, `user_contacts/${currentUser.uid}`)).key;
+            updates[`user_contacts/${currentUser.uid}/${newKey}`] = {
+              alias,
+              phone,
+              email,
+              createdAt: Date.now() + idx
+            };
+            if (phone) existingPhones.add(phone);
+            if (email) existingEmails.add(email);
+            addedCount++;
+          });
+
+          if (!addedCount) return showToast("Semua kontak tersebut sudah ada di daftar Anda.");
+          await update(ref(db), updates);
+          closeModal("modal-add-contact");
+          showToast(`Berhasil mengimpor ${addedCount} kontak baru sekaligus!`);
+        }
+
+        // Opsi A: Ambil langsung dari buku telepon HP (Android TWA / Chrome)
+        window.pickDeviceContacts = async () => {
+          if (!("contacts" in navigator && "ContactsManager" in window)) {
+            return showToast("Fitur ini didukung di HP Android. Di laptop, gunakan Upload CSV atau Tempel Teks.");
+          }
+          try {
+            const picked = await navigator.contacts.select(["name", "tel", "email"], { multiple: true });
+            const formatted = picked.map(p => ({
+              alias: (p.name && p.name[0]) || "Tanpa Nama",
+              phone: (p.tel && p.tel[0]) || "",
+              email: (p.email && p.email[0]) || ""
+            }));
+            await batchSaveContacts(formatted);
+          } catch (err) {
+            if (err.name !== "AbortError") showToast("Gagal membaca kontak HP: " + err.message);
+          }
+        };
+
+        // Opsi B: Upload file CSV dari Excel / Google Contacts
+        window.importContactsFromCSV = (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = async (ev) => {
+            const lines = String(ev.target.result || "").split(/\r?\n/);
+            const parsed = [];
+            lines.forEach((line, i) => {
+              if (!line.trim()) return;
+              // Mendukung pemisah koma (,) atau titik koma (;)
+              const cols = line.split(/[,;]/).map(s => s.replace(/^"|"$/g, "").trim());
+              if (i === 0 && /nama|name/i.test(cols[0])) return; // Lewati baris header
+              parsed.push({ alias: cols[0], phone: cols[1] || "", email: cols[2] || "" });
+            });
+            await batchSaveContacts(parsed);
+            e.target.value = "";
+          };
+          reader.readAsText(file);
+        };
+
+        // Opsi C: Impor dari salin-tempel teks massal
+        window.importContactsFromText = async () => {
+          const raw = document.getElementById("bulk-contacts-text").value;
+          const lines = raw.split(/\r?\n/);
+          const parsed = lines.map(line => {
+            const cols = line.split(/[,;\t|]/).map(s => s.trim());
+            return { alias: cols[0] || "", phone: cols[1] || "", email: cols[2] || "" };
+          });
+          await batchSaveContacts(parsed);
+          document.getElementById("bulk-contacts-text").value = "";
+        };
 
         window.deletePersonalContact = async (e, contactId, alias) => {
           e.stopPropagation();
