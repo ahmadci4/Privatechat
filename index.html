@@ -1339,14 +1339,23 @@
           document.getElementById("fin-input-date").value = todayStr;
           document.getElementById("todo-date-input").value = todayStr;
 
-          initRealtimeListeners();
+         initRealtimeListeners();
           setupPushNotifications(user.uid);
           lucide.createIcons();
         });
 
+        let myCallLogs = [];
+
         // ================= SINKRONISASI REALTIME FIREBASE =================
         function initRealtimeListeners() {
           const uid = currentUser.uid;
+
+          // 0. Riwayat Panggilan (Call Logs)
+          onValue(ref(db, `call_logs/${uid}`), (snap) => {
+            const val = snap.val() || {};
+            myCallLogs = Object.entries(val).map(([id, item]) => ({id, ...item})).sort((a, b) => b.createdAt - a.createdAt);
+            if (chatTabFilter === "calls") renderContacts();
+          });
 
           // 1. Semua Akun Terdaftar (untuk pencocokan otomatis nomor HP/Email)
           onValue(ref(db, "users"), (snap) => {
@@ -1354,7 +1363,6 @@
             renderContacts();
             renderAdminPanel();
           });
-
           // 2. Buku Kontak Pribadi Milik Akun Ini (ala WhatsApp)
           onValue(ref(db, `user_contacts/${uid}`), (snap) => {
             mySavedContacts = snap.val() || {};
@@ -1582,7 +1590,7 @@
 
         window.setChatTab = (tab) => {
           chatTabFilter = tab;
-          ["all", "contacts", "groups"].forEach(t => {
+          ["all", "contacts", "groups", "calls"].forEach(t => {
             document.getElementById("chat-filter-" + t).className = t === tab
               ? "px-3.5 py-1.5 rounded-xl text-xs font-bold bg-blue-600 text-white"
               : "px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-600";
@@ -1596,6 +1604,27 @@
           const container = document.getElementById("contacts-container");
           if (!container || !currentUser) return;
           let html = "";
+
+          if (chatTabFilter === "calls") {
+            container.innerHTML = myCallLogs.length ? myCallLogs.map(log => {
+              const waktu = new Date(log.createdAt).toLocaleString("id-ID", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+              const arah = log.direction === "outgoing" ? "↗ Panggilan Keluar" : (log.status === "missed" ? "↙ Tak Terjawab" : "↙ Panggilan Masuk");
+              const warna = log.status === "missed" ? "text-rose-600" : "text-emerald-600";
+              return `
+                <div onclick="openDirectRoom('${log.peerUid}', '${escapeAttr(log.peerName)}')" class="soft-card p-3.5 flex items-center justify-between gap-3 cursor-pointer">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <img src="${log.peerAvatar || 'images/logo.png'}" class="w-11 h-11 rounded-2xl object-cover border border-slate-100" />
+                    <div class="min-w-0">
+                      <h4 class="text-xs font-extrabold text-slate-800 truncate">${log.peerName}</h4>
+                      <p class="text-[11px] font-bold ${warna} mt-0.5">${log.mode === 'video' ? '📹' : '📞'} ${arah} • ${waktu}</p>
+                    </div>
+                  </div>
+                  <span class="text-[11px] font-bold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-xl shrink-0">Hubungi</span>
+                </div>
+              `;
+            }).join("") : `<p class="text-center text-xs text-slate-400 py-10">Belum ada riwayat panggilan.</p>`;
+            return;
+          }
 
           // 1. Grup Obrolan
           if (chatTabFilter === "all" || chatTabFilter === "groups") {
@@ -1838,6 +1867,52 @@
           });
         };
 
+        // ================= OTOMATISASI LOG PANGGILAN (TERPASANG LANGSUNG DI SINI) =================
+        async function saveCallLog(targetUid, peerUid, peerName, peerAvatar, mode, direction, status) {
+          if (!targetUid) return;
+          await push(ref(db, `call_logs/${targetUid}`), {
+            peerUid,
+            peerName,
+            peerAvatar: peerAvatar || "images/logo.png",
+            mode,
+            direction,
+            status,
+            createdAt: Date.now()
+          });
+        }
+
+        setTimeout(() => {
+          if (typeof window.startCall === "function") {
+            const _baseStartCall = window.startCall;
+            window.startCall = async (mode) => {
+              const target = activeChatTarget;
+              await _baseStartCall(mode);
+              if (target && target.type === "direct" && currentUser) {
+                saveCallLog(currentUser.uid, target.uid, target.name, target.avatar, mode, "outgoing", "called");
+              }
+            };
+          }
+          if (typeof window.acceptIncomingCall === "function") {
+            const _baseAcceptCall = window.acceptIncomingCall;
+            window.acceptIncomingCall = async () => {
+              const d = window._incomingCallData;
+              await _baseAcceptCall();
+              if (d && currentUser) {
+                saveCallLog(currentUser.uid, d.callerUid, d.callerName, d.callerAvatar, d.mode, "incoming", "answered");
+              }
+            };
+          }
+          if (typeof window.rejectIncomingCall === "function") {
+            const _baseRejectCall = window.rejectIncomingCall;
+            window.rejectIncomingCall = async () => {
+              const d = window._incomingCallData;
+              await _baseRejectCall();
+              if (d && currentUser) {
+                saveCallLog(currentUser.uid, d.callerUid, d.callerName, d.callerAvatar, d.mode, "incoming", "missed");
+              }
+            };
+          }
+        }, 0);
         // ================= FITUR KEUANGAN HARIAN LENGKAP =================
         window.openFinanceModal = () => document.getElementById("modal-finance").classList.remove("hidden");
 
