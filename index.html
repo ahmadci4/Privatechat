@@ -802,6 +802,31 @@
             mendaftar.</p>
           <button type="submit" class="btn-gradient w-full py-3 rounded-2xl text-xs font-extrabold">Simpan ke Buku
             Kontak</button>
+          <!-- TAMBAHAN: IMPOR BANYAK KONTAK SEKALIGUS -->
+          <div class="border-t border-slate-200 pt-3 mt-3 space-y-2">
+            <p class="text-[11px] font-extrabold text-blue-600">Atau Impor Banyak Kontak Sekaligus:</p>
+            
+            <!-- Opsi A: Ambil Langsung dari Kontak HP (Android Chrome/TWA) -->
+            <button type="button" onclick="pickDeviceContacts()"
+              class="w-full py-2.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-extrabold flex items-center justify-center gap-1.5">
+              📱 Pilih Banyak dari Kontak HP
+            </button>
+
+            <!-- Opsi B: Upload CSV / Excel -->
+            <label class="w-full py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+              📄 Upload File CSV (Format: Nama,NoHP,Email)
+              <input type="file" accept=".csv,.txt" onchange="importContactsFromCSV(event)" class="hidden" />
+            </label>
+
+            <!-- Opsi C: Tempel Daftar Teks Massal -->
+            <textarea id="bulk-contacts-text" rows="3"
+              placeholder="Tempel banyak kontak per baris, contoh:&#10;Ayah, 081234567890&#10;Rianti, 085234567891, rianti@gmail.com"
+              class="w-full bg-slate-100 rounded-xl p-2.5 text-[11px] outline-none"></textarea>
+            <button type="button" onclick="importContactsFromText()"
+              class="w-full py-2 rounded-xl bg-blue-50 text-blue-600 text-xs font-extrabold">
+              Proses & Simpan Daftar Teks di Atas
+            </button>
+          </div>
         </form>
       </div>
       
