@@ -19,7 +19,6 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = event.request.url;
-  // Jangan cache permintaan API Firebase atau Cloudflare Worker
   if (url.includes('firebaseio.com') || url.includes('googleapis.com') || url.includes('workers.dev')) {
     return;
   }
