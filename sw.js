@@ -1,7 +1,7 @@
 importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js');
 
-const CACHE_NAME = 'privatechat-v3';
+const CACHE_NAME = 'privatechat-v4';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -18,6 +18,11 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  const url = event.request.url;
+  // Jangan cache permintaan API Firebase atau Cloudflare Worker
+  if (url.includes('firebaseio.com') || url.includes('googleapis.com') || url.includes('workers.dev')) {
+    return;
+  }
   event.respondWith(
     fetch(event.request)
       .then((res) => {
@@ -46,14 +51,16 @@ messaging.onBackgroundMessage((payload) => {
   const title = payload.notification?.title || payload.data?.title || 'Pesan Baru • NgarangApp';
   const body = payload.notification?.body || payload.data?.body || 'Ketuk untuk membuka obrolan';
   const targetUrl = payload.data?.url || '/Privatechat/index.html';
+  const isCall = body.includes('Panggilan') || body.includes('Video Call');
 
   self.registration.showNotification(title, {
     body,
     icon: '/Privatechat/images/logo.png',
     badge: '/Privatechat/images/logo.png',
-    vibrate: [200, 100, 200],
-    tag: 'ngarang-notif',
+    vibrate: isCall ? [500, 200, 500, 200, 500, 200, 500] : [250, 120, 250],
+    tag: isCall ? 'ngarang-call-' + Date.now() : 'ngarang-notif-' + Date.now(),
     renotify: true,
+    requireInteraction: true,
     data: { url: targetUrl }
   });
 });
