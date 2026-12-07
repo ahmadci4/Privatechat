@@ -3090,20 +3090,24 @@
       }
     }
 
-    async function queueBackgroundPush(targetUid, title, body) {
-      if (!targetUid || targetUid === currentUser?.uid) return;
-      const targetUser = allUsers[targetUid];
-      if (!targetUser || !targetUser.fcmToken) return;
+    const PUSH_WORKER_URL = "https://ngarang-push-worker.ahmadstimik15.workers.dev";
 
-      await push(ref(db, "push_queue"), {
-        toUid: targetUid,
-        token: targetUser.fcmToken,
-        title,
-        body,
-        url: "/Privatechat/index.html",
-        createdAt: Date.now()
-      });
-    }
+ async function queueBackgroundPush(targetUid, title, body) {
+   if (!targetUid || targetUid === currentUser?.uid) return;
+   const targetUser = allUsers[targetUid];
+   if (!targetUser || !targetUser.fcmToken) return;
+
+   await push(ref(db, "push_queue"), {
+     toUid: targetUid,
+     token: targetUser.fcmToken,
+     title,
+     body,
+     url: "/Privatechat/index.html",
+     createdAt: Date.now()
+   });
+
+   fetch(PUSH_WORKER_URL, { method: "POST" }).catch(() => { });
+ }
 
     const _origSendText = window.sendTextMessage;
     window.sendTextMessage = async () => {
