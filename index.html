@@ -529,6 +529,8 @@
               <i data-lucide="send" class="w-4 h-4"></i>
             </button>
           </div>
+        </div>
+      </div>
       <!-- ================= HALAMAN 3: PEMBUKUAN PENGELUARAN & KEUANGAN HARIAN LENGKAP ================= -->
       <div id="page-finance" class="screen-page no-scrollbar">
         <div class="hero-gradient pt-5 pb-7 px-5 rounded-b-[32px] shadow">
@@ -1489,20 +1491,6 @@
           closeModal("modal-create-story");
           showToast("Story berhasil dibagikan (aktif 24 jam)!");
         };
-
-        function renderStoryBar() {
-         function isUserInMyContacts(targetUid) {
-          if (!targetUid) return false;
-          if (targetUid === currentUser?.uid) return true;
-          const targetUser = allUsers[targetUid];
-          if (!targetUser) return false;
-
-          return Object.values(mySavedContacts).some(c =>
-            (c.email && targetUser.email && c.email.toLowerCase() === targetUser.email.toLowerCase()) ||
-            (c.phone && targetUser.phone && normalizePhone(c.phone) === normalizePhone(targetUser.phone))
-          );
-        }
-
         function renderStoryBar() {
           const container = document.getElementById("story-list-container");
           // Filter ketat ala WhatsApp: hanya tampilkan Story milik sendiri atau kontak yang sudah disimpan
@@ -1934,26 +1922,6 @@
           isSpyMode = false;
           document.getElementById("chat-room-view").classList.add("hidden");
         };
-
-        function subscribeRoomMessages(path) {
-        window.downloadChatAttachment = (dataUrl, fileName = "Lampiran_NgarangApp") => {
-          if (!dataUrl) return;
-          const a = document.createElement("a");
-          a.href = dataUrl;
-          a.download = fileName;
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          showToast("Mengunduh file ke perangkat...");
-        };
-
-        function formatFileSize(bytes) {
-          if (!bytes) return "";
-          if (bytes < 1024) return bytes + " B";
-          if (bytes < 1048576) return (bytes / 1024).toFixed(1) + " KB";
-          return (bytes / 1048576).toFixed(2) + " MB";
-        }
-
         function subscribeRoomMessages(path) {
           if (activeRoomRef) off(activeRoomRef);
           activeRoomRef = ref(db, path);
