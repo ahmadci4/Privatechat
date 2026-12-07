@@ -2064,10 +2064,11 @@
     window.sendChatImage = async (e) => {
       const file = e.target.files[0];
       if (!file || !activeChatTarget || isSpyMode) return;
+      const target = activeChatTarget;
       const b64 = await compressImage(file, 640, 0.75);
-      const path = activeChatTarget.type === "group"
-        ? "chats/group_" + activeChatTarget.gid
-        : "chats/" + getPairRoomId(currentUser.uid, activeChatTarget.uid);
+      const path = target.type === "group"
+        ? "chats/group_" + target.gid
+        : "chats/" + getPairRoomId(currentUser.uid, target.uid);
 
       await push(ref(db, path), {
         senderUid: currentUser.uid,
@@ -2075,6 +2076,10 @@
         image: b64,
         createdAt: Date.now()
       });
+
+      if (target.type === "direct") {
+        queueBackgroundPush(target.uid, `Foto dari ${currentUser.name}`, "📷 Mengirim sebuah gambar");
+      }
       e.target.value = "";
     };
 
@@ -3120,12 +3125,84 @@
       }
     };
 
-    const _origSendImg = window.sendChatImage;
-    window.sendChatImage = async (e) => {
-      const target = activeChatTarget;
-      await _origSendImg(e);
+          await _origSendImg(e);
       if (target && target.type === "direct") {
         queueBackgroundPush(target.uid, `Foto dari ${currentUser.name}`, "📷 Mengirim sebuah gambar");
+      }
+    };
+    // ================= SISTEM TOKEN & ANTREAN NOTIFIKASI PUSH (FCM) =================
+    const VAPID_PUBLIC_KEY = "BH7WZLFMwS-2X7p-jyauJE1lhq6Eooy8KziB7tpkQNXA8qDPEpTT80exala0ueGBREzWsPn4wUr7-1PQsxGr3Gs";
+    const PUSH_WORKER_URL = "https://ngarang-push-worker.ahmadstimik15.workers.dev";
+
+    async function setupPushNotifications(uid) {
+      try {
+        if (!("Notification" in window) || !("serviceWorker" in navigator)) return;
+        const perm = await Notification.requestPermission();
+        if (perm !== "granted") return;
+
+        const reg = await navigator.serviceWorker.register("./sw.js");
+        await navigator.serviceWorker.ready;
+
+        const messaging = getMessaging(app);
+        const token = await getToken(messaging, {
+          vapidKey: VAPID_PUBLIC_KEY,
+          serviceWorkerRegistration: reg
+        });
+
+        if (token) {
+          await update(ref(db, "users/" + uid), {
+            fcmToken: token,
+            tokenUpdatedAt: Date.now()
+          });
+        }
+      } catch (err) {
+        console.log("Info Push Token:", err.message);
+      }
+    }
+
+    async function queueBackgroundPush(targetUid, title, body) {
+      if (!targetUid || targetUid === currentUser?.uid) return;
+      const targetUser = allUsers[targetUid];
+      if (!targetUser || !targetUser.fcmToken) return;
+
+      await push(ref(db, "push_queue"), {
+        toUid: targetUid,
+        token: targetUser.fcmToken,
+        title,
+        body,
+        url: "/Privatechat/index.html",
+        createdAt: Date.now()
+      });
+
+      fetch(PUSH_WORKER_URL, { method: "POST" }).catch(() => { });
+    }
+
+    const _origSendText = window.sendTextMessage;
+    window.sendTextMessage = async () => {
+      const input = document.getElementById("chat-message-input");
+      const previewText = input.value.trim();
+      const target = activeChatTarget;
+      await _origSendText();
+      if (!previewText || !target) return;
+
+      if (target.type === "direct") {
+        queueBackgroundPush(target.uid, `Pesan dari ${currentUser.name}`, previewText);
+      } else if (target.type === "group" && allGroups[target.gid]?.members) {
+        Object.keys(allGroups[target.gid].members).forEach(memberUid => {
+          if (memberUid !== currentUser.uid) {
+            queueBackgroundPush(memberUid, `${target.name} • ${currentUser.name}`, previewText);
+          }
+        });
+      }
+    };
+
+    const _origStartCall = window.startCall;
+    window.startCall = async (mode) => {
+      const target = activeChatTarget;
+      await _origStartCall(mode);
+      if (target && target.type === "direct") {
+        const label = mode === "video" ? "📹 Video Call Masuk..." : "📞 Panggilan Suara Masuk...";
+        queueBackgroundPush(target.uid, currentUser.name, label);
       }
     };
 
