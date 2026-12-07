@@ -1237,6 +1237,7 @@
     let peerConnection = null;
     let localStream = null;
     let activeCallId = null;
+    let activeCallRefListener = null;
     let callTimerInterval = null;
     let iceCandidateQueue = [];
     let ringToneInterval = null;
@@ -1518,7 +1519,7 @@
         if (callData && callData.status === "ringing" && !peerConnection) {
           handleIncomingCallSignal(callData);
         }
-        if (!callData && activeCallId && peerConnection) {
+        if (!callData && activeCallId === uid) {
           cleanupCallState("Panggilan berakhir");
         }
       });
@@ -2400,9 +2401,9 @@
       }).join("");
     };
 
-    // ================= FITUR TO-DO LIST & ALARM (sound/alaram1.mp3 - alaram5.mp3) =================
+    // ================= FITUR TO-DO LIST & ALARM ANTI-SLEEP =================
     const todoAlarmAudio = document.getElementById("todo-alarm-audio");
-    let alarmWatcherTimer = null;
+    let alarmWorker = null;
 
     window.previewSelectedAlarm = () => {
       const soundPath = document.getElementById("todo-alarm-sound").value;
@@ -2421,7 +2422,7 @@
       document.getElementById("modal-alarm-ringing").classList.add("hidden");
     };
 
-    function triggerTodoAlarm(todo) {
+    async function triggerTodoAlarm(todo) {
       const soundPath = todo.alarmSound || "sound/alaram1.mp3";
       document.getElementById("ringing-todo-title").textContent = todo.title;
       document.getElementById("ringing-todo-time").textContent = `${todo.date || 'Hari Ini'} • Pukul ${todo.alarmTime}`;
@@ -2434,25 +2435,47 @@
       todoAlarmAudio.play().catch(() => {
         showToast(`⏰ ALARM TO-DO: ${todo.title} (${todo.alarmTime})`);
       });
+
+      if ("Notification" in window && Notification.permission === "granted" && "serviceWorker" in navigator) {
+        const reg = await navigator.serviceWorker.ready.catch(() => null);
+        if (reg) {
+          reg.showNotification("⏰ Alarm To-Do: " + todo.title, {
+            body: `Jadwal pukul ${todo.alarmTime} telah tiba!`,
+            icon: "images/logo.png",
+            badge: "images/logo.png",
+            vibrate: [400, 200, 400, 200, 400],
+            requireInteraction: true,
+            tag: "todo-alarm-" + todo.id
+          });
+        }
+      }
+    }
+
+    function checkTodoAlarmsNow() {
+      if (!currentUser || !todoEntries.length) return;
+      const now = new Date();
+      const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      const nowTimeStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+
+      todoEntries.forEach(t => {
+        if (t.done || !t.alarmTime || t.alarmFired) return;
+        const targetDate = t.date || todayStr;
+        if (targetDate === todayStr && t.alarmTime === nowTimeStr) {
+          t.alarmFired = true;
+          update(ref(db, `personal_todos/${currentUser.uid}/${t.id}`), { alarmFired: true });
+          triggerTodoAlarm(t);
+        }
+      });
     }
 
     function startTodoAlarmWatcher() {
-      if (alarmWatcherTimer) clearInterval(alarmWatcherTimer);
-      alarmWatcherTimer = setInterval(() => {
-        if (!currentUser || !todoEntries.length) return;
-        const now = new Date();
-        const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-        const nowTimeStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-
-        todoEntries.forEach(t => {
-          if (t.done || !t.alarmTime || t.alarmFired) return;
-          const targetDate = t.date || todayStr;
-          if (targetDate === todayStr && t.alarmTime === nowTimeStr) {
-            update(ref(db, `personal_todos/${currentUser.uid}/${t.id}`), { alarmFired: true });
-            triggerTodoAlarm(t);
-          }
-        });
-      }, 3000);
+      if (alarmWorker) alarmWorker.terminate();
+      const workerBlob = new Blob([`setInterval(() => postMessage("tick"), 2000);`], { type: "application/javascript" });
+      alarmWorker = new Worker(URL.createObjectURL(workerBlob));
+      alarmWorker.onmessage = () => checkTodoAlarmsNow();
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) checkTodoAlarmsNow();
+      });
     }
 
     window.addTodoItem = async (e) => {
@@ -2758,7 +2781,7 @@
       }
     };
 
-    // ================= PANGGILAN SUARA & VIDEO CALL WEBRTC =================
+    // ================= PANGGILAN SUARA & VIDEO CALL WEBRTC (SINKRON 2 ARAH) =================
     function playSoftRingtone() {
       stopSoftRingtone();
       try {
@@ -2781,6 +2804,29 @@
       ringToneInterval = null;
     }
 
+    function watchCallTermination(callNodeUid) {
+      if (activeCallRefListener) off(activeCallRefListener);
+      activeCallRefListener = ref(db, `calls/${callNodeUid}`);
+      onValue(activeCallRefListener, (snap) => {
+        if (!snap.exists() && activeCallId) {
+          cleanupCallState("Panggilan diakhiri");
+        }
+      });
+    }
+
+    function attachPeerDisconnectHandlers(pc) {
+      pc.onconnectionstatechange = () => {
+        if (["disconnected", "failed", "closed"].includes(pc.connectionState)) {
+          endActiveCall();
+        }
+      };
+      pc.oniceconnectionstatechange = () => {
+        if (["disconnected", "failed", "closed"].includes(pc.iceConnectionState)) {
+          endActiveCall();
+        }
+      };
+    }
+
     window.startCall = async (mode) => {
       if (!activeChatTarget || activeChatTarget.type !== "direct") return;
       const peerUid = activeChatTarget.uid;
@@ -2801,6 +2847,7 @@
         if (mode === "video") document.getElementById("local-video").srcObject = localStream;
 
         peerConnection = new RTCPeerConnection(rtcConfig);
+        attachPeerDisconnectHandlers(peerConnection);
         localStream.getTracks().forEach(t => peerConnection.addTrack(t, localStream));
 
         peerConnection.ontrack = (ev) => {
@@ -2832,6 +2879,7 @@
           offer: { type: offer.type, sdp: offer.sdp }
         });
 
+        watchCallTermination(peerUid);
         playSoftRingtone();
 
         onValue(ref(db, `calls/${peerUid}/answer`), async (snap) => {
@@ -2873,6 +2921,7 @@
       document.getElementById("active-call-actions").classList.add("hidden");
       document.getElementById("video-streams-wrap").classList.toggle("hidden", callData.mode !== "video");
       document.getElementById("call-overlay").classList.remove("hidden");
+      watchCallTermination(currentUser.uid);
       playSoftRingtone();
       lucide.createIcons();
     }
@@ -2892,6 +2941,7 @@
         if (callData.mode === "video") document.getElementById("local-video").srcObject = localStream;
 
         peerConnection = new RTCPeerConnection(rtcConfig);
+        attachPeerDisconnectHandlers(peerConnection);
         localStream.getTracks().forEach(t => peerConnection.addTrack(t, localStream));
 
         peerConnection.ontrack = (ev) => {
@@ -2932,12 +2982,16 @@
     };
 
     window.rejectIncomingCall = async () => {
-      await remove(ref(db, `calls/${currentUser.uid}`));
+      await remove(ref(db, `calls/${currentUser.uid}`)).catch(() => { });
       cleanupCallState("Panggilan ditolak");
     };
 
     window.endActiveCall = async () => {
-      if (activeCallId) await remove(ref(db, `calls/${activeCallId}`)).catch(() => { });
+      const targetId = activeCallId;
+      activeCallId = null;
+      if (targetId) {
+        await remove(ref(db, `calls/${targetId}`)).catch(() => { });
+      }
       cleanupCallState("Panggilan selesai");
     };
 
@@ -2971,8 +3025,20 @@
     function cleanupCallState(msg) {
       stopSoftRingtone();
       clearInterval(callTimerInterval);
-      if (peerConnection) { peerConnection.close(); peerConnection = null; }
-      if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+      if (activeCallRefListener) {
+        off(activeCallRefListener);
+        activeCallRefListener = null;
+      }
+      if (peerConnection) {
+        peerConnection.onconnectionstatechange = null;
+        peerConnection.oniceconnectionstatechange = null;
+        peerConnection.close();
+        peerConnection = null;
+      }
+      if (localStream) {
+        localStream.getTracks().forEach(t => t.stop());
+        localStream = null;
+      }
       activeCallId = null;
       document.getElementById("call-overlay").classList.add("hidden");
       if (msg) showToast(msg);
@@ -3070,4 +3136,5 @@
     };
   </script>
 </body>
+
 </html>
