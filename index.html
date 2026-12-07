@@ -508,23 +508,27 @@
           <div id="messages-scroll" class="flex-1 overflow-y-auto p-4 space-y-2.5 no-scrollbar"></div>
       
           <!-- Input Kirim Pesan -->
-          <div id="chat-input-bar" class="bg-white px-3 py-2.5 border-t border-slate-200/80 flex items-center gap-2 shrink-0">
+          <div id="chat-input-bar" class="bg-white px-3 py-2.5 border-t border-slate-200/80 flex items-center gap-1.5 shrink-0">
             <label
-              class="w-10 h-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center cursor-pointer shrink-0">
-              <i data-lucide="image" class="w-5 h-5"></i>
+              class="w-9 h-9 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center cursor-pointer shrink-0"
+              title="Kirim Foto">
+              <i data-lucide="image" class="w-4 h-4"></i>
               <input type="file" accept="image/*" onchange="sendChatImage(event)" class="hidden" />
+            </label>
+            <label
+              class="w-9 h-9 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center cursor-pointer shrink-0"
+              title="Kirim File PDF / Dokumen / Audio">
+              <i data-lucide="paperclip" class="w-4 h-4"></i>
+              <input type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip,.rar,.mp3,.m4a,.wav,application/pdf" onchange="sendChatDocument(event)" class="hidden" />
             </label>
             <input type="text" id="chat-message-input" onkeypress="if(event.key==='Enter') sendTextMessage()"
               placeholder="Tulis pesan..."
-              class="flex-1 bg-slate-100 rounded-2xl px-4 py-2.5 text-xs font-medium outline-none focus:bg-white focus:ring-2 focus:ring-blue-500/30" />
+              class="flex-1 bg-slate-100 rounded-2xl px-3.5 py-2.5 text-xs font-medium outline-none focus:bg-white focus:ring-2 focus:ring-blue-500/30 min-w-0" />
             <button onclick="sendTextMessage()"
-              class="btn-gradient w-10 h-10 rounded-2xl flex items-center justify-center shrink-0">
+              class="btn-gradient w-9 h-9 rounded-2xl flex items-center justify-center shrink-0">
               <i data-lucide="send" class="w-4 h-4"></i>
             </button>
           </div>
-        </div>
-      </div>
-      
       <!-- ================= HALAMAN 3: PEMBUKUAN PENGELUARAN & KEUANGAN HARIAN LENGKAP ================= -->
       <div id="page-finance" class="screen-page no-scrollbar">
         <div class="hero-gradient pt-5 pb-7 px-5 rounded-b-[32px] shadow">
@@ -1487,15 +1491,31 @@
         };
 
         function renderStoryBar() {
+         function isUserInMyContacts(targetUid) {
+          if (!targetUid) return false;
+          if (targetUid === currentUser?.uid) return true;
+          const targetUser = allUsers[targetUid];
+          if (!targetUser) return false;
+
+          return Object.values(mySavedContacts).some(c =>
+            (c.email && targetUser.email && c.email.toLowerCase() === targetUser.email.toLowerCase()) ||
+            (c.phone && targetUser.phone && normalizePhone(c.phone) === normalizePhone(targetUser.phone))
+          );
+        }
+
+        function renderStoryBar() {
           const container = document.getElementById("story-list-container");
-          const list = Object.values(allStories).sort((a, b) => b.createdAt - a.createdAt);
+          // Filter ketat ala WhatsApp: hanya tampilkan Story milik sendiri atau kontak yang sudah disimpan
+          const list = Object.values(allStories)
+            .filter(st => isUserInMyContacts(st.uid))
+            .sort((a, b) => b.createdAt - a.createdAt);
+
           if (!list.length) {
-            container.innerHTML = `<span class="text-[11px] text-slate-400 italic">Belum ada story teman hari ini</span>`;
+            container.innerHTML = `<span class="text-[11px] text-slate-400 italic">Belum ada story dari kontak Anda</span>`;
             return;
           }
           container.innerHTML = list.map(st => {
             const seen = st.views && st.views[currentUser.uid];
-            // Tampilkan nama alias jika ada di buku kontak kita
             const savedAlias = Object.values(mySavedContacts).find(c => {
               const u = allUsers[st.uid];
               return u && ((c.email && c.email === u.email) || (c.phone && u.phone && c.phone === normalizePhone(u.phone)));
@@ -1916,6 +1936,25 @@
         };
 
         function subscribeRoomMessages(path) {
+        window.downloadChatAttachment = (dataUrl, fileName = "Lampiran_NgarangApp") => {
+          if (!dataUrl) return;
+          const a = document.createElement("a");
+          a.href = dataUrl;
+          a.download = fileName;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          showToast("Mengunduh file ke perangkat...");
+        };
+
+        function formatFileSize(bytes) {
+          if (!bytes) return "";
+          if (bytes < 1024) return bytes + " B";
+          if (bytes < 1048576) return (bytes / 1024).toFixed(1) + " KB";
+          return (bytes / 1048576).toFixed(2) + " MB";
+        }
+
+        function subscribeRoomMessages(path) {
           if (activeRoomRef) off(activeRoomRef);
           activeRoomRef = ref(db, path);
           onValue(activeRoomRef, (snap) => {
@@ -1928,11 +1967,33 @@
             }
             box.innerHTML = list.map(m => {
               const isMine = !isSpyMode && m.senderUid === currentUser.uid;
+              const safeImgName = `Foto_${escapeAttr(m.senderName)}_${m.createdAt || Date.now()}.jpg`;
+              const safeDocName = escapeAttr(m.fileName || `Dokumen_${Date.now()}.pdf`);
               return `
                 <div class="flex flex-col ${isMine ? 'items-end' : 'items-start'}">
                   <span class="text-[10px] font-bold text-slate-400 mb-0.5 px-1">${m.senderName}</span>
-                  <div class="max-w-[78%] rounded-2xl px-3.5 py-2.5 text-xs shadow-sm ${isMine ? 'bg-blue-600 text-white rounded-br-sm' : 'bg-white text-slate-800 rounded-bl-sm'}">
-                    ${m.image ? `<img src="${m.image}" class="rounded-xl mb-1.5 max-h-52 object-cover" />` : ''}
+                  <div class="max-w-[80%] rounded-2xl px-3.5 py-2.5 text-xs shadow-sm ${isMine ? 'bg-blue-600 text-white rounded-br-sm' : 'bg-white text-slate-800 rounded-bl-sm'}">
+                    ${m.image ? `
+                      <div class="relative mb-1.5">
+                        <img src="${m.image}" class="rounded-xl max-h-52 object-cover w-full" />
+                        <button type="button" onclick="downloadChatAttachment('${m.image}', '${safeImgName}')"
+                          class="absolute top-2 right-2 px-2.5 py-1 rounded-lg bg-slate-900/75 text-white text-[10px] font-bold backdrop-blur-sm shadow">
+                          ⬇ Unduh
+                        </button>
+                      </div>
+                    ` : ''}
+                    ${m.fileData ? `
+                      <div class="flex items-center justify-between gap-2.5 p-2.5 rounded-xl mb-1 ${isMine ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-800'}">
+                        <div class="min-w-0">
+                          <p class="text-xs font-extrabold truncate">📄 ${m.fileName || 'Lampiran File'}</p>
+                          <p class="text-[10px] opacity-80">${m.fileSize || 'Dokumen'}</p>
+                        </div>
+                        <button type="button" onclick="downloadChatAttachment('${m.fileData}', '${safeDocName}')"
+                          class="px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold shrink-0 ${isMine ? 'bg-white text-blue-600' : 'bg-blue-600 text-white'}">
+                          ⬇ Unduh
+                        </button>
+                      </div>
+                    ` : ''}
                     ${m.text ? `<p class="leading-relaxed break-words">${m.text}</p>` : ''}
                   </div>
                 </div>
@@ -1973,6 +2034,41 @@
             image: b64,
             createdAt: Date.now()
           });
+          e.target.value = "";
+        };
+
+        window.sendChatDocument = async (e) => {
+          const file = e.target.files[0];
+          if (!file || !activeChatTarget || isSpyMode) return;
+          if (file.size > 4 * 1024 * 1024) {
+            e.target.value = "";
+            return showToast("Ukuran file maksimal 4 MB agar cepat terkirim!");
+          }
+
+          showToast("Mengunggah dokumen...");
+          const reader = new FileReader();
+          reader.onload = async (ev) => {
+            const fileData = ev.target.result;
+            const path = activeChatTarget.type === "group"
+              ? "chats/group_" + activeChatTarget.gid
+              : "chats/" + getPairRoomId(currentUser.uid, activeChatTarget.uid);
+
+            await push(ref(db, path), {
+              senderUid: currentUser.uid,
+              senderName: currentUser.name,
+              fileData,
+              fileName: file.name,
+              fileSize: formatFileSize(file.size),
+              createdAt: Date.now()
+            });
+
+            if (activeChatTarget.type === "direct" && typeof queueBackgroundPush === "function") {
+              queueBackgroundPush(activeChatTarget.uid, `Dokumen dari ${currentUser.name}`, `📄 ${file.name}`);
+            }
+            showToast("File berhasil dikirim!");
+            e.target.value = "";
+          };
+          reader.readAsDataURL(file);
         };
 
         // ================= OTOMATISASI LOG PANGGILAN (TERPASANG LANGSUNG DI SINI) =================
