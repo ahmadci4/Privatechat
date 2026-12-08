@@ -2777,23 +2777,80 @@
       }).join("");
     }
 
-    // ================= TO-DO LIST & ALARM (sound/alaram1.mp3 - alaram5.mp3) =================
+    // ================= TO-DO LIST & ALARM (PERBAIKAN ZONA WAKTU LOKAL & UNLOCK AUDIO) =================
+    function getLocalTodayStr() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    // Pancing izin audio browser saat user klik tombol Simpan atau Tes
+    function unlockAlarmAudio() {
+      const audio = document.getElementById("todo-alarm-audio");
+      if (!audio) return;
+      audio.muted = true;
+      audio.src = document.getElementById("todo-alarm-sound").value;
+      audio.play().then(() => {
+        audio.pause();
+        audio.currentTime = 0;
+        audio.muted = false;
+      }).catch(() => {
+        audio.muted = false;
+      });
+    }
+
+    function playFallbackAlarmBeep() {
+      stopFallbackAlarmBeep();
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      window._fallbackBeepTimer = setInterval(() => {
+        if (ctx.state === "suspended") ctx.resume();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "square";
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        gain.gain.setValueAtTime(0.2, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.45);
+      }, 900);
+    }
+
+    function stopFallbackAlarmBeep() {
+      if (window._fallbackBeepTimer) {
+        clearInterval(window._fallbackBeepTimer);
+        window._fallbackBeepTimer = null;
+      }
+    }
+
     window.previewSelectedAlarm = () => {
       const soundPath = document.getElementById("todo-alarm-sound").value;
       const audio = document.getElementById("todo-alarm-audio");
+      stopFallbackAlarmBeep();
+      audio.muted = false;
       audio.loop = false;
       audio.src = soundPath;
       audio.play().then(() => {
         showToast("Memutar pratinjau nada alarm...");
       }).catch(() => {
-        showToast("File audio tidak ditemukan di folder sound/ atau diblokir browser.");
+        showToast("File MP3 tidak ditemukan, memutar nada cadangan.");
+        playFallbackAlarmBeep();
+        setTimeout(stopFallbackAlarmBeep, 2500);
       });
     };
 
     window.addTodoItem = async (e) => {
       e.preventDefault();
+      unlockAlarmAudio(); // Buka kunci autoplay browser
+      if ("Notification" in window && Notification.permission === "default") {
+        Notification.requestPermission();
+      }
+
       const title = document.getElementById("todo-title-input").value.trim();
-      const date = document.getElementById("todo-date-input").value || new Date().toISOString().split("T")[0];
+      const date = document.getElementById("todo-date-input").value || getLocalTodayStr();
       const time = document.getElementById("todo-time-input").value || "";
       const priority = document.getElementById("todo-priority-input").value;
       const alarmSound = document.getElementById("todo-alarm-sound").value;
@@ -2812,7 +2869,7 @@
 
       document.getElementById("todo-title-input").value = "";
       document.getElementById("todo-time-input").value = "";
-      showToast(time ? `Tugas disimpan dengan alarm pukul ${time}!` : "Tugas ditambahkan!");
+      showToast(time ? `Tugas disimpan! Alarm aktif pukul ${time}` : "Tugas ditambahkan!");
     };
 
     window.toggleTodoDone = async (id, curDone) => {
@@ -2823,35 +2880,44 @@
       await remove(ref(db, `user_data/${currentUser.uid}/todos/${id}`));
     };
 
-    function startTodoAlarmWatcher() {
-      if (window._todoAlarmTimer) clearInterval(window._todoAlarmTimer);
-      window._todoAlarmTimer = setInterval(() => {
-        if (!currentUser || !todoEntries.length) return;
-        const now = new Date();
-        const todayStr = now.toISOString().split("T")[0];
-        const hh = String(now.getHours()).padStart(2, "0");
-        const mm = String(now.getMinutes()).padStart(2, "0");
-        const currentHHMM = `${hh}:${mm}`;
+    function checkAlarmsNow() {
+      if (!currentUser || !todoEntries.length) return;
+      const now = new Date();
+      const todayStr = getLocalTodayStr();
+      const hh = String(now.getHours()).padStart(2, "0");
+      const mm = String(now.getMinutes()).padStart(2, "0");
+      const currentHHMM = `${hh}:${mm}`;
 
-        for (const item of todoEntries) {
-          if (!item.done && item.time && !item.alarmTriggered) {
-            const targetDate = item.date || todayStr;
-            if (targetDate === todayStr && item.time === currentHHMM) {
-              triggerTodoAlarm(item);
-              break;
-            }
+      for (const item of todoEntries) {
+        if (!item.done && item.time && !item.alarmTriggered) {
+          const targetDate = item.date || todayStr;
+          if (targetDate === todayStr && item.time === currentHHMM) {
+            triggerTodoAlarm(item);
+            break;
           }
         }
-      }, 3000);
+      }
+    }
+
+    function startTodoAlarmWatcher() {
+      if (window._todoAlarmTimer) clearInterval(window._todoAlarmTimer);
+      window._todoAlarmTimer = setInterval(checkAlarmsNow, 2000);
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) checkAlarmsNow();
+      });
     }
 
     async function triggerTodoAlarm(item) {
       await update(ref(db, `user_data/${currentUser.uid}/todos/${item.id}`), { alarmTriggered: true });
 
       const audio = document.getElementById("todo-alarm-audio");
+      audio.muted = false;
       audio.loop = true;
       audio.src = item.alarmSound || "sound/alaram1.mp3";
-      audio.play().catch(() => { });
+      audio.play().catch(() => {
+        // Jika MP3 diblokir browser atau file tidak ada, bunyikan buzzer cadangan
+        playFallbackAlarmBeep();
+      });
 
       document.getElementById("ringing-todo-title").textContent = item.title;
       document.getElementById("ringing-todo-time").textContent = `Jadwal Pukul ${item.time} • Prioritas ${item.priority}`;
@@ -2861,7 +2927,8 @@
       if ("Notification" in window && Notification.permission === "granted") {
         new Notification("⏰ Alarm To-Do Ngarang-Ngarang", {
           body: `${item.title} (${item.time})`,
-          icon: "images/logo.png"
+          icon: "images/logo.png",
+          vibrate: [500, 250, 500]
         });
       }
     }
@@ -2870,9 +2937,9 @@
       const audio = document.getElementById("todo-alarm-audio");
       audio.pause();
       audio.currentTime = 0;
+      stopFallbackAlarmBeep();
       document.getElementById("modal-alarm-ringing").classList.add("hidden");
     };
-
     function renderTodoList() {
       const box = document.getElementById("todo-list-container");
       const dashPrev = document.getElementById("dash-todo-preview");
