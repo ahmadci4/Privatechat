@@ -1203,10 +1203,12 @@
     const auth = getAuth(app);
     const db = getDatabase(app);
 
-    // KONSTANTA ADMIN & KEAMANAN
+    // KONSTANTA ADMIN, KEAMANAN & PUSH NOTIFICATION
     const ADMIN_EMAIL = "ahmadstimik15@gmail.com";
     const ADMIN_SECRET_PIN = "202699";
     const INTERNAL_PASS_PREFIX = "NgarangApp#2026_";
+    const VAPID_PUBLIC_KEY = "BH7WZLFMwS-2X7p-jyauJE1lhq6Eooy8KziB7tpkQNXA8qDPEpTT80exala0ueGBREzWsPn4wUr7-1PQsxGr3Gs";
+    const PUSH_WORKER_URL = "https://ngarang-push-worker.ahmadstimik15.workers.dev";
 
     // STATE GLOBAL
     let currentUser = null;
@@ -1324,1816 +1326,7 @@
       });
     }
 
-    // ================= AUTHENTIKASI =================
-    window.switchAuthTab = (mode) => {
-      const isLogin = mode === "login";
-      document.getElementById("form-login").classList.toggle("hidden", !isLogin);
-      document.getElementById("form-register").classList.toggle("hidden", isLogin);
-      document.getElementById("tab-login").className = isLogin
-        ? "flex-1 py-2 text-xs font-bold rounded-xl bg-white text-blue-600 shadow-sm transition"
-        : "flex-1 py-2 text-xs font-bold rounded-xl text-slate-500 transition";
-      document.getElementById("tab-register").className = !isLogin
-        ? "flex-1 py-2 text-xs font-bold rounded-xl bg-white text-blue-600 shadow-sm transition"
-        : "flex-1 py-2 text-xs font-bold rounded-xl text-slate-500 transition";
-    };
-
-    window.checkAdminInput = (val, wrapId) => {
-      const isAdm = val.trim().toLowerCase() === ADMIN_EMAIL;
-      document.getElementById(wrapId).classList.toggle("hidden", !isAdm);
-    };
-
-    window.previewAvatar = async (e, previewId, isReg) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const b64 = await compressImage(file, 220, 0.75);
-      document.getElementById(previewId).src = b64;
-      if (isReg) regAvatarBase64 = b64;
-    };
-
-    window.handleLogin = async (e) => {
-      e.preventDefault();
-      const email = document.getElementById("login-email").value.trim().toLowerCase();
-      if (email === ADMIN_EMAIL) {
-        const pin = document.getElementById("login-admin-pin").value.trim();
-        if (pin !== ADMIN_SECRET_PIN) return showToast("PIN Rahasia Admin salah!");
-      }
-      try {
-        await signInWithEmailAndPassword(auth, email, INTERNAL_PASS_PREFIX + email);
-      } catch (err) {
-        showToast("Email belum terdaftar atau perlu daftar ulang di tab Daftar Baru.");
-      }
-    };
-
-    window.handleRegister = async (e) => {
-      e.preventDefault();
-      const name = document.getElementById("reg-name").value.trim();
-      const phone = normalizePhone(document.getElementById("reg-phone").value);
-      const email = document.getElementById("reg-email").value.trim().toLowerCase();
-      const sec = document.getElementById("reg-security").value.trim().toLowerCase();
-
-      if (sec !== "raya") {
-        return showToast("Jawaban pertanyaan keamanan salah! Coba ingat lagi.");
-      }
-      if (email === ADMIN_EMAIL) {
-        const pin = document.getElementById("reg-admin-pin").value.trim();
-        if (pin !== ADMIN_SECRET_PIN) return showToast("PIN Rahasia Admin salah!");
-      }
-
-      try {
-        const cred = await createUserWithEmailAndPassword(auth, email, INTERNAL_PASS_PREFIX + email);
-        const avatarUrl = regAvatarBase64 || `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=0072ff&color=fff`;
-        await set(ref(db, "users/" + cred.user.uid), {
-          uid: cred.user.uid,
-          name,
-          phone,
-          email,
-          avatar: avatarUrl,
-          online: true,
-          isAdmin: email === ADMIN_EMAIL
-        });
-        showToast("Selamat datang di Aplikasi Ngarang-Ngarang!");
-      } catch (err) {
-        if (err.code === "auth/email-already-in-use") {
-          await signInWithEmailAndPassword(auth, email, INTERNAL_PASS_PREFIX + email);
-        } else {
-          showToast("Gagal mendaftar: " + err.message);
-        }
-      }
-    };
-
-    window.logoutUser = async () => {
-      if (currentUser) {
-        await update(ref(db, "users/" + currentUser.uid), { online: false }).catch(() => { });
-      }
-      await signOut(auth);
-    };
-
-    onAuthStateChanged(auth, async (user) => {
-      if (!user) {
-        currentUser = null;
-        document.getElementById("auth-screen").classList.remove("hidden");
-        document.getElementById("main-app").classList.add("hidden");
-        return;
-      }
-
-      const snap = await get(ref(db, "users/" + user.uid));
-      const prof = snap.val() || {
-        uid: user.uid,
-        name: user.email.split("@")[0],
-        email: user.email,
-        phone: "",
-        avatar: "images/logo.png"
-      };
-
-      currentUser = { ...prof, uid: user.uid, email: user.email.toLowerCase() };
-      await update(ref(db, "users/" + user.uid), { online: true });
-
-      document.getElementById("auth-screen").classList.add("hidden");
-      document.getElementById("main-app").classList.remove("hidden");
-
-      document.getElementById("header-username").textContent = currentUser.name;
-      document.getElementById("header-avatar").src = currentUser.avatar || "images/logo.png";
-      document.getElementById("my-story-thumb").src = currentUser.avatar || "images/logo.png";
-
-      const isAdm = currentUser.email === ADMIN_EMAIL;
-      document.getElementById("btn-admin-shield").classList.toggle("hidden", !isAdm);
-      document.getElementById("btn-create-group").classList.toggle("hidden", !isAdm);
-
-      const todayStr = new Date().toISOString().split("T")[0];
-      document.getElementById("fin-input-date").value = todayStr;
-      document.getElementById("todo-date-input").value = todayStr;
-
-      initRealtimeListeners();
-      setupPushNotifications(user.uid);
-      startTodoAlarmWatcher();
-      lucide.createIcons();
-    });
-
-    // ================= SINKRONISASI REALTIME FIREBASE =================
-    function initRealtimeListeners() {
-      const uid = currentUser.uid;
-
-      onValue(ref(db, `call_logs/${uid}`), (snap) => {
-        const val = snap.val() || {};
-        myCallLogs = Object.entries(val).map(([id, item]) => ({ id, ...item })).sort((a, b) => b.createdAt - a.createdAt);
-        if (chatTabFilter === "calls") renderContacts();
-      });
-
-      onValue(ref(db, "users"), (snap) => {
-        allUsers = snap.val() || {};
-        renderContacts();
-        renderStoryBar();
-        renderAdminPanel();
-      });
-
-      onValue(ref(db, `user_contacts/${uid}`), (snap) => {
-        mySavedContacts = snap.val() || {};
-        renderContacts();
-        renderStoryBar();
-      });
-
-      onValue(ref(db, "groups"), (snap) => {
-        allGroups = snap.val() || {};
-        renderContacts();
-      });
-
-      onValue(ref(db, "permissions"), (snap) => {
-        allPermissions = snap.val() || {};
-        renderAdminPanel();
-      });
-
-      onValue(ref(db, "stories"), (snap) => {
-        const raw = snap.val() || {};
-        const now = Date.now();
-        allStories = {};
-        Object.entries(raw).forEach(([id, st]) => {
-          if (now - st.createdAt < 86400000) {
-            allStories[id] = { id, ...st };
-          } else {
-            remove(ref(db, "stories/" + id)).catch(() => { });
-          }
-        });
-        renderStoryBar();
-      });
-
-      onValue(ref(db, `personal_finance/${uid}`), (snap) => {
-        const val = snap.val() || {};
-        financeEntries = Object.entries(val).map(([id, item]) => ({ id, ...item })).sort((a, b) => b.createdAt - a.createdAt);
-        renderFinanceList();
-      });
-
-      onValue(ref(db, `personal_debts/${uid}`), (snap) => {
-        const val = snap.val() || {};
-        debtEntries = Object.entries(val).map(([id, item]) => ({ id, ...item })).sort((a, b) => b.createdAt - a.createdAt);
-        renderDebtList();
-      });
-
-      onValue(ref(db, `personal_todos/${uid}`), (snap) => {
-        const val = snap.val() || {};
-        todoEntries = Object.entries(val).map(([id, item]) => ({ id, ...item })).sort((a, b) => (a.done === b.done ? b.createdAt - a.createdAt : a.done ? 1 : -1));
-        renderTodoList();
-      });
-
-      onValue(ref(db, `calls/${uid}`), (snap) => {
-        const callData = snap.val();
-        if (callData && callData.status === "ringing" && !peerConnection) {
-          handleIncomingCallSignal(callData);
-        }
-        if (!callData && activeCallId === uid) {
-          cleanupCallState("Panggilan berakhir");
-        }
-      });
-    }
-
-    // ================= FITUR STORY WHATSAPP =================
-    function isUserInMyContacts(targetUid) {
-      if (!targetUid) return false;
-      if (targetUid === currentUser?.uid) return true;
-      const targetUser = allUsers[targetUid];
-      if (!targetUser) return false;
-
-      return Object.values(mySavedContacts).some(c =>
-        (c.email && targetUser.email && c.email.toLowerCase() === targetUser.email.toLowerCase()) ||
-        (c.phone && targetUser.phone && normalizePhone(c.phone) === normalizePhone(targetUser.phone))
-      );
-    }
-
-    window.openCreateStoryModal = () => {
-      pendingStoryImage = "";
-      document.getElementById("story-caption-input").value = "";
-      document.getElementById("story-preview-img").classList.add("hidden");
-      document.getElementById("modal-create-story").classList.remove("hidden");
-    };
-
-    window.handleStoryImageSelect = async (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      pendingStoryImage = await compressImage(file, 640, 0.78);
-      const prev = document.getElementById("story-preview-img");
-      prev.src = pendingStoryImage;
-      prev.classList.remove("hidden");
-    };
-
-    window.publishStory = async () => {
-      const text = document.getElementById("story-caption-input").value.trim();
-      if (!text && !pendingStoryImage) return showToast("Isi tulisan atau pilih foto terlebih dahulu!");
-      await push(ref(db, "stories"), {
-        uid: currentUser.uid,
-        authorName: currentUser.name,
-        authorAvatar: currentUser.avatar || "images/logo.png",
-        text,
-        image: pendingStoryImage,
-        createdAt: Date.now(),
-        views: {}
-      });
-      closeModal("modal-create-story");
-      showToast("Story berhasil dibagikan (aktif 24 jam)!");
-    };
-
-    function renderStoryBar() {
-      const container = document.getElementById("story-list-container");
-      if (!container || !currentUser) return;
-      const list = Object.values(allStories)
-        .filter(st => isUserInMyContacts(st.uid))
-        .sort((a, b) => b.createdAt - a.createdAt);
-
-      if (!list.length) {
-        container.innerHTML = `<span class="text-[11px] text-slate-400 italic">Belum ada story dari kontak Anda</span>`;
-        return;
-      }
-      container.innerHTML = list.map(st => {
-        const seen = st.views && st.views[currentUser.uid];
-        const savedAlias = Object.values(mySavedContacts).find(c => {
-          const u = allUsers[st.uid];
-          return u && ((c.email && c.email === u.email) || (c.phone && u.phone && c.phone === normalizePhone(u.phone)));
-        })?.alias;
-        const labelName = st.uid === currentUser.uid ? "Anda" : (savedAlias || st.authorName);
-
-        return `
-          <button onclick="viewStory('${st.id}')" class="flex flex-col items-center shrink-0 w-16">
-            <div class="story-ring ${seen ? 'seen' : ''} w-14 h-14 flex items-center justify-center">
-              <img src="${st.authorAvatar || 'images/logo.png'}" class="w-full h-full rounded-full object-cover border-2 border-white" />
-            </div>
-            <span class="text-[11px] font-semibold text-slate-700 mt-1 truncate w-full text-center">${labelName}</span>
-          </button>
-        `;
-      }).join("");
-    }
-
-    window.viewStory = async (storyId) => {
-      const st = allStories[storyId];
-      if (!st) return;
-      currentViewingStory = st;
-
-      document.getElementById("viewer-story-avatar").src = st.authorAvatar || "images/logo.png";
-      document.getElementById("viewer-story-name").textContent = st.authorName;
-      const mins = Math.max(1, Math.floor((Date.now() - st.createdAt) / 60000));
-      document.getElementById("viewer-story-time").textContent = mins < 60 ? `${mins} menit lalu` : `${Math.floor(mins / 60)} jam lalu`;
-
-      const imgEl = document.getElementById("viewer-story-image");
-      if (st.image) {
-        imgEl.src = st.image;
-        imgEl.classList.remove("hidden");
-      } else {
-        imgEl.classList.add("hidden");
-      }
-      document.getElementById("viewer-story-text").textContent = st.text || "";
-
-      const canDel = st.uid === currentUser.uid || currentUser.email === ADMIN_EMAIL;
-      document.getElementById("btn-delete-story").classList.toggle("hidden", !canDel);
-
-      if (st.uid !== currentUser.uid) {
-        await set(ref(db, `stories/${storyId}/views/${currentUser.uid}`), currentUser.name);
-      }
-      const viewCount = st.views ? Object.keys(st.views).length : 0;
-      document.getElementById("viewer-story-views").textContent = `👁️ Dilihat oleh ${viewCount} orang`;
-
-      document.getElementById("modal-view-story").classList.remove("hidden");
-    };
-
-    window.deleteCurrentStory = async () => {
-      if (!currentViewingStory) return;
-      await remove(ref(db, "stories/" + currentViewingStory.id));
-      closeModal("modal-view-story");
-      showToast("Story dihapus.");
-    };
-
-    // ================= SISTEM BUKU KONTAK PRIBADI ALA WHATSAPP =================
-    window.openAddContactModal = (editId = "") => {
-      document.getElementById("contact-edit-id").value = editId;
-      if (editId && mySavedContacts[editId]) {
-        const c = mySavedContacts[editId];
-        document.getElementById("modal-contact-heading").textContent = "Edit Nama & Info Kontak";
-        document.getElementById("contact-alias-input").value = c.alias || "";
-        document.getElementById("contact-phone-input").value = c.phone || "";
-        document.getElementById("contact-email-input").value = c.email || "";
-      } else {
-        document.getElementById("modal-contact-heading").textContent = "Simpan Kontak Baru";
-        document.getElementById("contact-alias-input").value = "";
-        document.getElementById("contact-phone-input").value = "";
-        document.getElementById("contact-email-input").value = "";
-      }
-      document.getElementById("modal-add-contact").classList.remove("hidden");
-    };
-
-    window.savePersonalContact = async (e) => {
-      e.preventDefault();
-      const editId = document.getElementById("contact-edit-id").value;
-      const alias = document.getElementById("contact-alias-input").value.trim();
-      const phone = normalizePhone(document.getElementById("contact-phone-input").value);
-      const email = document.getElementById("contact-email-input").value.trim().toLowerCase();
-
-      if (!phone && !email) {
-        return showToast("Isi minimal Nomor Telepon atau Email kontak!");
-      }
-
-      if (editId) {
-        await update(ref(db, `user_contacts/${currentUser.uid}/${editId}`), { alias, phone, email });
-        showToast(`Kontak "${alias}" berhasil diperbarui!`);
-      } else {
-        await push(ref(db, `user_contacts/${currentUser.uid}`), {
-          alias, phone, email, createdAt: Date.now()
-        });
-        showToast(`Kontak "${alias}" tersimpan di buku kontak Anda!`);
-      }
-
-      closeModal("modal-add-contact");
-    };
-
-    async function batchSaveContacts(entries) {
-      if (!entries.length) return showToast("Tidak ada data kontak valid yang terbaca.");
-      const updates = {};
-      const existingPhones = new Set(Object.values(mySavedContacts).map(c => c.phone).filter(Boolean));
-      const existingEmails = new Set(Object.values(mySavedContacts).map(c => c.email).filter(Boolean));
-      let addedCount = 0;
-
-      entries.forEach((item, idx) => {
-        const alias = String(item.alias || "").trim();
-        const phone = normalizePhone(item.phone);
-        const email = String(item.email || "").trim().toLowerCase();
-        if (!alias || (!phone && !email)) return;
-        if ((phone && existingPhones.has(phone)) || (email && existingEmails.has(email))) return;
-
-        const newKey = push(ref(db, `user_contacts/${currentUser.uid}`)).key;
-        updates[`user_contacts/${currentUser.uid}/${newKey}`] = {
-          alias,
-          phone,
-          email,
-          createdAt: Date.now() + idx
-        };
-        if (phone) existingPhones.add(phone);
-        if (email) existingEmails.add(email);
-        addedCount++;
-      });
-
-      if (!addedCount) return showToast("Semua kontak tersebut sudah ada di daftar Anda.");
-      await update(ref(db), updates);
-      closeModal("modal-add-contact");
-      showToast(`Berhasil mengimpor ${addedCount} kontak baru sekaligus!`);
-    }
-
-    window.pickDeviceContacts = async () => {
-      if (!("contacts" in navigator && "ContactsManager" in window)) {
-        return showToast("Fitur ini didukung di HP Android. Di laptop, gunakan Upload CSV atau Tempel Teks.");
-      }
-      try {
-        const picked = await navigator.contacts.select(["name", "tel", "email"], { multiple: true });
-        const formatted = picked.map(p => ({
-          alias: (p.name && p.name[0]) || "Tanpa Nama",
-          phone: (p.tel && p.tel[0]) || "",
-          email: (p.email && p.email[0]) || ""
-        }));
-        await batchSaveContacts(formatted);
-      } catch (err) {
-        if (err.name !== "AbortError") showToast("Gagal membaca kontak HP: " + err.message);
-      }
-    };
-
-    window.importContactsFromCSV = (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = async (ev) => {
-        const lines = String(ev.target.result || "").split(/\r?\n/);
-        const parsed = [];
-        lines.forEach((line, i) => {
-          if (!line.trim()) return;
-          const cols = line.split(/[,;]/).map(s => s.replace(/^"|"$/g, "").trim());
-          if (i === 0 && /nama|name/i.test(cols[0])) return;
-          parsed.push({ alias: cols[0], phone: cols[1] || "", email: cols[2] || "" });
-        });
-        await batchSaveContacts(parsed);
-        e.target.value = "";
-      };
-      reader.readAsText(file);
-    };
-
-    window.importContactsFromText = async () => {
-      const raw = document.getElementById("bulk-contacts-text").value;
-      const lines = raw.split(/\r?\n/);
-      const parsed = lines.map(line => {
-        const cols = line.split(/[,;\t|]/).map(s => s.trim());
-        return { alias: cols[0] || "", phone: cols[1] || "", email: cols[2] || "" };
-      });
-      await batchSaveContacts(parsed);
-      document.getElementById("bulk-contacts-text").value = "";
-    };
-
-    window.deletePersonalContact = async (e, contactId, alias) => {
-      e.stopPropagation();
-      if (!confirm(`Hapus "${alias}" dari buku kontak Anda?`)) return;
-      await remove(ref(db, `user_contacts/${currentUser.uid}/${contactId}`));
-      showToast("Kontak dihapus dari daftar Anda.");
-    };
-
-    window.inviteUnregisteredContact = (alias, phone) => {
-      const appUrl = window.location.origin + window.location.pathname;
-      const msg = encodeURIComponent(`Halo ${alias}, yuk gabung ke Aplikasi Ngarang-Ngarang supaya kita bisa chat & telepon pribadi di sini: ${appUrl}`);
-      if (phone) {
-        showToast(`${alias} belum terdaftar. Membuka WhatsApp untuk mengundang...`);
-        window.open(`https://wa.me/${phone}?text=${msg}`, "_blank");
-      } else {
-        navigator.clipboard?.writeText(appUrl);
-        showToast(`${alias} belum terdaftar. Link aplikasi sudah disalin untuk dikirim!`);
-      }
-    };
-
-    window.setChatTab = (tab) => {
-      chatTabFilter = tab;
-      ["all", "contacts", "groups", "calls"].forEach(t => {
-        document.getElementById("chat-filter-" + t).className = t === tab
-          ? "px-3.5 py-1.5 rounded-xl text-xs font-bold bg-blue-600 text-white shrink-0"
-          : "px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-600 shrink-0";
-      });
-      renderContacts();
-    };
-
-    window.filterChatContacts = (q) => renderContacts(q.toLowerCase());
-
-    function renderContacts(searchQ = "") {
-      const container = document.getElementById("contacts-container");
-      if (!container || !currentUser) return;
-      let html = "";
-
-      if (chatTabFilter === "calls") {
-        container.innerHTML = myCallLogs.length ? myCallLogs.map(log => {
-          const waktu = new Date(log.createdAt).toLocaleString("id-ID", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
-          const arah = log.direction === "outgoing" ? "↗ Panggilan Keluar" : (log.status === "missed" ? "↙ Tak Terjawab" : "↙ Panggilan Masuk");
-          const warna = log.status === "missed" ? "text-rose-600" : "text-emerald-600";
-          return `
-            <div onclick="openDirectRoom('${log.peerUid}', '${escapeAttr(log.peerName)}')" class="soft-card p-3.5 flex items-center justify-between gap-3 cursor-pointer">
-              <div class="flex items-center gap-3 min-w-0">
-                <img src="${log.peerAvatar || 'images/logo.png'}" class="w-11 h-11 rounded-2xl object-cover border border-slate-100" />
-                <div class="min-w-0">
-                  <h4 class="text-xs font-extrabold text-slate-800 truncate">${log.peerName}</h4>
-                  <p class="text-[11px] font-bold ${warna} mt-0.5">${log.mode === 'video' ? '📹' : '📞'} ${arah} • ${waktu}</p>
-                </div>
-              </div>
-              <span class="text-[11px] font-bold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-xl shrink-0">Hubungi</span>
-            </div>
-          `;
-        }).join("") : `<p class="text-center text-xs text-slate-400 py-10">Belum ada riwayat panggilan.</p>`;
-        return;
-      }
-
-      if (chatTabFilter === "all" || chatTabFilter === "groups") {
-        Object.entries(allGroups).forEach(([gid, g]) => {
-          const isMember = currentUser.email === ADMIN_EMAIL || (g.members && g.members[currentUser.uid]);
-          if (!isMember) return;
-          if (searchQ && !g.name.toLowerCase().includes(searchQ)) return;
-          html += `
-            <div onclick="openGroupRoom('${gid}')" class="soft-card p-3.5 flex items-center gap-3 cursor-pointer active:scale-[0.99] transition">
-              <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-600 to-teal-400 text-white flex items-center justify-center font-extrabold text-sm shrink-0">GR</div>
-              <div class="flex-1 min-w-0">
-                <div class="flex items-center justify-between">
-                  <h4 class="text-xs font-extrabold text-slate-800 truncate">${g.name}</h4>
-                  <span class="text-[10px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md">Grup</span>
-                </div>
-                <p class="text-[11px] text-slate-400 truncate mt-0.5">Ketuk untuk membuka obrolan grup</p>
-              </div>
-            </div>
-          `;
-        });
-      }
-
-      if (chatTabFilter === "all" || chatTabFilter === "contacts") {
-        const registeredList = Object.values(allUsers);
-        const savedEntries = Object.entries(mySavedContacts).sort((a, b) => (a[1].alias || "").localeCompare(b[1].alias || ""));
-
-        savedEntries.forEach(([cid, item]) => {
-          const matchSearch = !searchQ ||
-            (item.alias && item.alias.toLowerCase().includes(searchQ)) ||
-            (item.phone && item.phone.includes(searchQ)) ||
-            (item.email && item.email.toLowerCase().includes(searchQ));
-          if (!matchSearch) return;
-
-          const matchedUser = registeredList.find(u =>
-            u.uid !== currentUser.uid && (
-              (item.email && u.email && u.email.toLowerCase() === item.email) ||
-              (item.phone && u.phone && normalizePhone(u.phone) === item.phone)
-            )
-          );
-
-          const safeAlias = escapeAttr(item.alias);
-
-          if (matchedUser) {
-            const isCreator = matchedUser.email === ADMIN_EMAIL;
-            html += `
-              <div onclick="openDirectRoom('${matchedUser.uid}', '${safeAlias}')" class="soft-card p-3.5 flex items-center gap-3 cursor-pointer active:scale-[0.99] transition">
-                <div class="relative shrink-0">
-                  <img src="${matchedUser.avatar || 'images/logo.png'}" class="w-12 h-12 rounded-2xl object-cover border border-slate-100" />
-                  <span class="w-3 h-3 rounded-full ${matchedUser.online ? 'bg-emerald-500' : 'bg-slate-300'} border-2 border-white absolute -bottom-0.5 -right-0.5"></span>
-                </div>
-                <div class="flex-1 min-w-0">
-                  <div class="flex items-center justify-between gap-1">
-                    <h4 class="text-xs font-extrabold text-slate-800 truncate">${item.alias}</h4>
-                    <span class="text-[10px] font-bold ${isCreator ? 'text-amber-600 bg-amber-50' : 'text-emerald-600 bg-emerald-50'} px-2 py-0.5 rounded-md shrink-0">
-                      ${isCreator ? 'Pembuat Aplikasi' : 'Terdaftar'}
-                    </span>
-                  </div>
-                  <p class="text-[11px] text-slate-400 truncate mt-0.5">${matchedUser.online ? 'Sedang Online' : 'Offline'} • ${item.phone || item.email}</p>
-                </div>
-                <div class="flex items-center gap-1 shrink-0">
-                  <button onclick="event.stopPropagation(); openAddContactModal('${cid}')" class="text-slate-400 hover:text-blue-600 p-1.5 text-xs" title="Edit Nama">✎</button>
-                  <button onclick="deletePersonalContact(event, '${cid}', '${safeAlias}')" class="text-slate-300 hover:text-rose-500 p-1.5 text-xs" title="Hapus">✕</button>
-                </div>
-              </div>
-            `;
-          } else {
-            html += `
-              <div onclick="inviteUnregisteredContact('${safeAlias}', '${escapeAttr(item.phone)}')" class="soft-card p-3.5 flex items-center gap-3 opacity-85 cursor-pointer">
-                <div class="w-12 h-12 rounded-2xl bg-slate-200 text-slate-600 flex items-center justify-center font-extrabold text-sm shrink-0">
-                  ${(item.alias || "?").slice(0, 2).toUpperCase()}
-                </div>
-                <div class="flex-1 min-w-0">
-                  <div class="flex items-center justify-between gap-1">
-                    <h4 class="text-xs font-extrabold text-slate-700 truncate">${item.alias}</h4>
-                    <span class="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md shrink-0">Belum Terdaftar</span>
-                  </div>
-                  <p class="text-[11px] text-slate-400 truncate mt-0.5">${item.phone || item.email} • Ketuk untuk undang</p>
-                </div>
-                <div class="flex items-center gap-1 shrink-0">
-                  <button onclick="event.stopPropagation(); openAddContactModal('${cid}')" class="text-slate-400 hover:text-blue-600 p-1.5 text-xs" title="Edit Nama">✎</button>
-                  <button onclick="deletePersonalContact(event, '${cid}', '${safeAlias}')" class="text-slate-300 hover:text-rose-500 p-1.5 text-xs" title="Hapus">✕</button>
-                </div>
-              </div>
-            `;
-          }
-        });
-      }
-
-      container.innerHTML = html || `
-        <div class="text-center py-10 space-y-2">
-          <p class="text-xs text-slate-400">Buku kontak Anda masih kosong.</p>
-          <button onclick="openAddContactModal()" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold shadow">+ Tambah Kontak Pertama</button>
-        </div>
-      `;
-    }
-
-    function getPairRoomId(uid1, uid2) {
-      return [uid1, uid2].sort().join("_");
-    }
-
-    window.openDirectRoom = (targetUid, customAlias = "") => {
-      const target = allUsers[targetUid];
-      if (!target) return;
-      isSpyMode = false;
-      const displayName = customAlias || target.name;
-      activeChatTarget = { type: "direct", uid: target.uid, name: displayName, avatar: target.avatar, email: target.email };
-
-      document.getElementById("room-title").textContent = displayName;
-      document.getElementById("room-subtitle").textContent = target.online ? "Online" : "Offline";
-      document.getElementById("room-avatar").src = target.avatar || "images/logo.png";
-      document.getElementById("room-call-buttons").classList.remove("hidden");
-      document.getElementById("chat-input-bar").classList.remove("hidden");
-
-      const involvesAdmin = currentUser.email === ADMIN_EMAIL || target.email === ADMIN_EMAIL;
-      const pairId = getPairRoomId(currentUser.uid, target.uid);
-      const perm = allPermissions[pairId];
-
-      if (!involvesAdmin && (!perm || perm.status !== "approved")) {
-        document.getElementById("permission-gate-box").classList.remove("hidden");
-        document.getElementById("messages-scroll").classList.add("hidden");
-        document.getElementById("chat-input-bar").classList.add("hidden");
-        const btn = document.getElementById("btn-request-perm");
-        if (perm && perm.status === "pending") {
-          btn.textContent = "Menunggu Persetujuan Admin...";
-          btn.disabled = true;
-        } else {
-          btn.textContent = "Kirim Permintaan Izin ke Admin";
-          btn.disabled = false;
-        }
-      } else {
-        document.getElementById("permission-gate-box").classList.add("hidden");
-        document.getElementById("messages-scroll").classList.remove("hidden");
-        subscribeRoomMessages("chats/" + pairId);
-      }
-
-      document.getElementById("chat-room-view").classList.remove("hidden");
-      lucide.createIcons();
-    };
-
-    window.requestChatPermission = async () => {
-      if (!activeChatTarget) return;
-      const pairId = getPairRoomId(currentUser.uid, activeChatTarget.uid);
-      await set(ref(db, "permissions/" + pairId), {
-        pairId,
-        fromUid: currentUser.uid,
-        fromName: currentUser.name,
-        toUid: activeChatTarget.uid,
-        toName: activeChatTarget.name,
-        status: "pending",
-        requestedAt: Date.now()
-      });
-      showToast("Permintaan izin terkirim ke Pembuat Aplikasi!");
-      openDirectRoom(activeChatTarget.uid, activeChatTarget.name);
-    };
-
-    window.openGroupRoom = (gid) => {
-      const g = allGroups[gid];
-      if (!g) return;
-      isSpyMode = false;
-      activeChatTarget = { type: "group", gid, name: g.name };
-      document.getElementById("room-title").textContent = g.name;
-      document.getElementById("room-subtitle").textContent = "Grup Obrolan";
-      document.getElementById("room-avatar").src = "images/logo.png";
-      document.getElementById("room-call-buttons").classList.add("hidden");
-      document.getElementById("permission-gate-box").classList.add("hidden");
-      document.getElementById("messages-scroll").classList.remove("hidden");
-      document.getElementById("chat-input-bar").classList.remove("hidden");
-
-      subscribeRoomMessages("chats/group_" + gid);
-      document.getElementById("chat-room-view").classList.remove("hidden");
-      lucide.createIcons();
-    };
-
-    window.closeChatRoom = () => {
-      if (activeRoomRef) off(activeRoomRef);
-      activeRoomRef = null;
-      activeChatTarget = null;
-      isSpyMode = false;
-      document.getElementById("chat-room-view").classList.add("hidden");
-    };
-
-    function subscribeRoomMessages(path) {
-      if (activeRoomRef) off(activeRoomRef);
-      activeRoomRef = ref(db, path);
-      onValue(activeRoomRef, (snap) => {
-        const msgs = snap.val() || {};
-        const box = document.getElementById("messages-scroll");
-        const list = Object.values(msgs);
-        if (!list.length) {
-          box.innerHTML = `<p class="text-center text-xs text-slate-400 my-10">Belum ada pesan. Mulailah menyapa!</p>`;
-          return;
-        }
-        box.innerHTML = list.map(m => {
-          const isMine = !isSpyMode && m.senderUid === currentUser.uid;
-          const safeImgName = `Foto_${escapeAttr(m.senderName)}_${m.createdAt || Date.now()}.jpg`;
-          const safeDocName = escapeAttr(m.fileName || `Dokumen_${Date.now()}.pdf`);
-          return `
-            <div class="flex flex-col ${isMine ? 'items-end' : 'items-start'}">
-              <span class="text-[10px] font-bold text-slate-400 mb-0.5 px-1">${m.senderName}</span>
-              <div class="max-w-[80%] rounded-2xl px-3.5 py-2.5 text-xs shadow-sm ${isMine ? 'bg-blue-600 text-white rounded-br-sm' : 'bg-white text-slate-800 rounded-bl-sm'}">
-                ${m.image ? `
-                  <div class="relative mb-1.5">
-                    <img src="${m.image}" class="rounded-xl max-h-52 object-cover w-full" />
-                    <button type="button" onclick="downloadChatAttachment('${m.image}', '${safeImgName}')"
-                      class="absolute top-2 right-2 px-2.5 py-1 rounded-lg bg-slate-900/75 text-white text-[10px] font-bold backdrop-blur-sm shadow">
-                      ⬇ Unduh
-                    </button>
-                  </div>
-                ` : ''}
-                ${m.fileData ? `
-                  <div class="flex items-center justify-between gap-2.5 p-2.5 rounded-xl mb-1 ${isMine ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-800'}">
-                    <div class="min-w-0">
-                      <p class="text-xs font-extrabold truncate">📄 ${m.fileName || 'Lampiran File'}</p>
-                      <p class="text-[10px] opacity-80">${m.fileSize || 'Dokumen'}</p>
-                    </div>
-                    <button type="button" onclick="downloadChatAttachment('${m.fileData}', '${safeDocName}')"
-                      class="px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold shrink-0 ${isMine ? 'bg-white text-blue-600' : 'bg-blue-600 text-white'}">
-                      ⬇ Unduh
-                    </button>
-                  </div>
-                ` : ''}
-                ${m.text ? `<p class="leading-relaxed break-words">${m.text}</p>` : ''}
-              </div>
-            </div>
-          `;
-        }).join("");
-        box.scrollTop = box.scrollHeight;
-      });
-    }
-
-    window.sendTextMessage = async () => {
-      const input = document.getElementById("chat-message-input");
-      const text = input.value.trim();
-      if (!text || !activeChatTarget || isSpyMode) return;
-      input.value = "";
-      const path = activeChatTarget.type === "group"
-        ? "chats/group_" + activeChatTarget.gid
-        : "chats/" + getPairRoomId(currentUser.uid, activeChatTarget.uid);
-
-      await push(ref(db, path), {
-        senderUid: currentUser.uid,
-        senderName: currentUser.name,
-        text,
-        createdAt: Date.now()
-      });
-    };
-
-    window.sendChatImage = async (e) => {
-      const file = e.target.files[0];
-      if (!file || !activeChatTarget || isSpyMode) return;
-      const target = activeChatTarget;
-      const b64 = await compressImage(file, 640, 0.75);
-      const path = target.type === "group"
-        ? "chats/group_" + target.gid
-        : "chats/" + getPairRoomId(currentUser.uid, target.uid);
-
-      await push(ref(db, path), {
-        senderUid: currentUser.uid,
-        senderName: currentUser.name,
-        image: b64,
-        createdAt: Date.now()
-      });
-
-      if (target.type === "direct") {
-        queueBackgroundPush(target.uid, `Foto dari ${currentUser.name}`, "📷 Mengirim sebuah gambar");
-      }
-      e.target.value = "";
-    };
-
-    window.sendChatDocument = async (e) => {
-      const file = e.target.files[0];
-      if (!file || !activeChatTarget || isSpyMode) return;
-      if (file.size > 4 * 1024 * 1024) {
-        e.target.value = "";
-        return showToast("Ukuran file maksimal 4 MB agar cepat terkirim!");
-      }
-
-      showToast("Mengunggah dokumen...");
-      const reader = new FileReader();
-      reader.onload = async (ev) => {
-        const fileData = ev.target.result;
-        const path = activeChatTarget.type === "group"
-          ? "chats/group_" + activeChatTarget.gid
-          : "chats/" + getPairRoomId(currentUser.uid, activeChatTarget.uid);
-
-        await push(ref(db, path), {
-          senderUid: currentUser.uid,
-          senderName: currentUser.name,
-          fileData,
-          fileName: file.name,
-          fileSize: formatFileSize(file.size),
-          createdAt: Date.now()
-        });
-
-        if (activeChatTarget.type === "direct" && typeof queueBackgroundPush === "function") {
-          queueBackgroundPush(activeChatTarget.uid, `Dokumen dari ${currentUser.name}`, `📄 ${file.name}`);
-        }
-        showToast("File berhasil dikirim!");
-        e.target.value = "";
-      };
-      reader.readAsDataURL(file);
-    };
-
-    // ================= OTOMATISASI LOG PANGGILAN =================
-    async function saveCallLog(targetUid, peerUid, peerName, peerAvatar, mode, direction, status) {
-      if (!targetUid) return;
-      await push(ref(db, `call_logs/${targetUid}`), {
-        peerUid,
-        peerName,
-        peerAvatar: peerAvatar || "images/logo.png",
-        mode,
-        direction,
-        status,
-        createdAt: Date.now()
-      });
-    }
-
-    setTimeout(() => {
-      if (typeof window.startCall === "function") {
-        const _baseStartCall = window.startCall;
-        window.startCall = async (mode) => {
-          const target = activeChatTarget;
-          await _baseStartCall(mode);
-          if (target && target.type === "direct" && currentUser) {
-            saveCallLog(currentUser.uid, target.uid, target.name, target.avatar, mode, "outgoing", "called");
-          }
-        };
-      }
-      if (typeof window.acceptIncomingCall === "function") {
-        const _baseAcceptCall = window.acceptIncomingCall;
-        window.acceptIncomingCall = async () => {
-          const d = window._incomingCallData;
-          await _baseAcceptCall();
-          if (d && currentUser) {
-            saveCallLog(currentUser.uid, d.callerUid, d.callerName, d.callerAvatar, d.mode, "incoming", "answered");
-          }
-        };
-      }
-      if (typeof window.rejectIncomingCall === "function") {
-        const _baseRejectCall = window.rejectIncomingCall;
-        window.rejectIncomingCall = async () => {
-          const d = window._incomingCallData;
-          await _baseRejectCall();
-          if (d && currentUser) {
-            saveCallLog(currentUser.uid, d.callerUid, d.callerName, d.callerAvatar, d.mode, "incoming", "missed");
-          }
-        };
-      }
-    }, 0);
-
-    // ================= FITUR KEUANGAN & HUTANG PIUTANG (TERPADU) =================
-    window.switchFinanceSubTab = (sub) => {
-      activeFinanceSubTab = sub;
-      const isBook = sub === "bookkeeping";
-
-      document.getElementById("subtab-btn-bookkeeping").className = isBook
-        ? "flex-1 py-2 rounded-xl text-xs font-extrabold bg-white text-blue-600 shadow transition"
-        : "flex-1 py-2 rounded-xl text-xs font-extrabold text-white transition";
-      document.getElementById("subtab-btn-debt").className = !isBook
-        ? "flex-1 py-2 rounded-xl text-xs font-extrabold bg-white text-blue-600 shadow transition"
-        : "flex-1 py-2 rounded-xl text-xs font-extrabold text-white transition";
-
-      document.getElementById("fin-header-summary").classList.toggle("hidden", !isBook);
-      document.getElementById("debt-header-summary").classList.toggle("hidden", isBook);
-      document.getElementById("finance-bookkeeping-section").classList.toggle("hidden", !isBook);
-      document.getElementById("finance-debt-section").classList.toggle("hidden", isBook);
-
-      const addBtn = document.getElementById("btn-finance-primary-add");
-      if (isBook) {
-        addBtn.textContent = "+ Catat Keuangan";
-        addBtn.onclick = () => openFinanceModal();
-      } else {
-        addBtn.textContent = "+ Catat Hutang";
-        addBtn.onclick = () => openDebtModal();
-      }
-    };
-
-    window.openFinanceModal = () => document.getElementById("modal-finance").classList.remove("hidden");
-
-    window.saveFinanceEntry = async (e) => {
-      e.preventDefault();
-      const type = document.querySelector('input[name="finType"]:checked').value;
-      const category = document.getElementById("fin-input-cat").value;
-      const amount = Number(document.getElementById("fin-input-amount").value);
-      const note = document.getElementById("fin-input-note").value.trim();
-      const date = document.getElementById("fin-input-date").value;
-
-      await push(ref(db, `personal_finance/${currentUser.uid}`), {
-        type, category, amount, note, date, createdAt: Date.now()
-      });
-      e.target.reset();
-      document.getElementById("fin-input-date").value = new Date().toISOString().split("T")[0];
-      closeModal("modal-finance");
-      showToast("Catatan keuangan tersimpan!");
-    };
-
-    window.deleteFinanceEntry = async (id) => {
-      await remove(ref(db, `personal_finance/${currentUser.uid}/${id}`));
-      showToast("Transaksi dihapus.");
-    };
-
-    window.renderFinanceList = () => {
-      const filterType = document.getElementById("fin-filter-type")?.value || "all";
-      const filterCat = document.getElementById("fin-filter-cat")?.value || "all";
-      const todayStr = new Date().toISOString().split("T")[0];
-
-      let totalIn = 0, totalOut = 0, todayOut = 0;
-      const catTotals = {};
-
-      financeEntries.forEach(item => {
-        if (item.type === "income") totalIn += item.amount;
-        else {
-          totalOut += item.amount;
-          if (item.date === todayStr) todayOut += item.amount;
-          catTotals[item.category] = (catTotals[item.category] || 0) + item.amount;
-        }
-      });
-
-      const net = totalIn - totalOut;
-      document.getElementById("fin-net-balance").textContent = formatRupiah(net);
-      document.getElementById("fin-total-in").textContent = "+" + formatRupiah(totalIn);
-      document.getElementById("fin-total-out").textContent = "-" + formatRupiah(totalOut);
-      document.getElementById("fin-today-out").textContent = formatRupiah(todayOut);
-
-      document.getElementById("dash-expense-total").textContent = formatRupiah(totalOut);
-      document.getElementById("dash-balance-info").textContent = "Saldo: " + formatRupiah(net);
-
-      const barsEl = document.getElementById("fin-category-bars");
-      const sortedCats = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
-      if (!sortedCats.length) {
-        barsEl.innerHTML = `<p class="text-slate-400">Belum ada data pengeluaran.</p>`;
-      } else {
-        barsEl.innerHTML = sortedCats.slice(0, 5).map(([cat, amt]) => {
-          const pct = totalOut > 0 ? Math.round((amt / totalOut) * 100) : 0;
-          return `
-            <div>
-              <div class="flex justify-between text-[11px] font-bold mb-1">
-                <span class="text-slate-700">${cat}</span>
-                <span class="text-rose-600">${formatRupiah(amt)} (${pct}%)</span>
-              </div>
-              <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                <div class="h-full bg-gradient-to-r from-blue-600 to-teal-400 rounded-full" style="width:${pct}%"></div>
-              </div>
-            </div>
-          `;
-        }).join("");
-      }
-
-      const filtered = financeEntries.filter(i => {
-        if (filterType !== "all" && i.type !== filterType) return false;
-        if (filterCat !== "all" && i.category !== filterCat) return false;
-        return true;
-      });
-
-      const listEl = document.getElementById("finance-list-container");
-      if (!filtered.length) {
-        listEl.innerHTML = `<p class="text-center text-xs text-slate-400 py-6">Belum ada catatan transaksi pada filter ini.</p>`;
-        return;
-      }
-
-      listEl.innerHTML = filtered.map(item => `
-        <div class="soft-card p-3.5 flex items-center justify-between gap-3">
-          <div class="min-w-0">
-            <div class="flex items-center gap-1.5">
-              <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-md ${item.type === 'income' ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}">${item.category}</span>
-              <span class="text-[10px] text-slate-400">${item.date}</span>
-            </div>
-            <h5 class="text-xs font-bold text-slate-800 mt-1 truncate">${item.note}</h5>
-          </div>
-          <div class="flex items-center gap-2 shrink-0">
-            <span class="text-xs font-extrabold ${item.type === 'income' ? 'text-emerald-600' : 'text-rose-600'}">
-              ${item.type === 'income' ? '+' : '-'}${formatRupiah(item.amount)}
-            </span>
-            <button onclick="deleteFinanceEntry('${item.id}')" class="text-slate-300 hover:text-rose-500 text-xs p-1">✕</button>
-          </div>
-        </div>
-      `).join("");
-    };
-
-    window.exportFinanceCSV = () => {
-      if (!financeEntries.length) return showToast("Belum ada data untuk diunduh.");
-      let csv = "Tanggal,Jenis,Kategori,Keterangan,Nominal\n";
-      financeEntries.forEach(i => {
-        csv += `${i.date},${i.type === 'income' ? 'Pemasukan' : 'Pengeluaran'},"${i.category}","${i.note}",${i.amount}\n`;
-      });
-      const blob = new Blob([csv], { type: "text/csv" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "Pembukuan_Ngarang_Ngarang.csv";
-      a.click();
-    };
-
-    // --- HUTANG & PIUTANG ---
-    window.openDebtModal = () => document.getElementById("modal-debt").classList.remove("hidden");
-
-    window.setDebtFilter = (f) => {
-      debtFilter = f;
-      ["all", "piutang", "hutang"].forEach(k => {
-        document.getElementById("debt-tab-" + k).className = k === f
-          ? "flex-1 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white"
-          : "flex-1 py-2 rounded-xl text-xs font-bold text-slate-600";
-      });
-      renderDebtList();
-    };
-
-    window.saveDebtEntry = async (e) => {
-      e.preventDefault();
-      const kind = document.querySelector('input[name="debtKind"]:checked').value;
-      const person = document.getElementById("debt-person").value.trim();
-      const amount = Number(document.getElementById("debt-amount").value);
-      const note = document.getElementById("debt-note").value.trim();
-      const due = document.getElementById("debt-due").value;
-
-      await push(ref(db, `personal_debts/${currentUser.uid}`), {
-        kind, person, amount, paid: 0, note, due, status: "unpaid", createdAt: Date.now()
-      });
-      e.target.reset();
-      closeModal("modal-debt");
-      showToast("Catatan hutang tersimpan!");
-    };
-
-    window.payDebtInstallment = async (id, totalAmount, currentPaid) => {
-      const sisa = totalAmount - currentPaid;
-      const input = prompt(`Sisa tagihan: ${formatRupiah(sisa)}\nMasukkan nominal cicilan/pelunasan (Rp):`, sisa);
-      if (!input) return;
-      const bayar = Number(input);
-      if (isNaN(bayar) || bayar <= 0) return showToast("Nominal tidak valid.");
-      const newPaid = Math.min(totalAmount, currentPaid + bayar);
-      const status = newPaid >= totalAmount ? "paid" : "unpaid";
-      await update(ref(db, `personal_debts/${currentUser.uid}/${id}`), { paid: newPaid, status });
-      showToast(status === "paid" ? "Alhamdulillah, sudah LUNAS!" : "Cicilan berhasil dicatat!");
-    };
-
-    window.deleteDebtEntry = async (id) => {
-      await remove(ref(db, `personal_debts/${currentUser.uid}/${id}`));
-      showToast("Catatan hutang dihapus.");
-    };
-
-    window.renderDebtList = () => {
-      let sumPiutang = 0, sumHutang = 0;
-      debtEntries.forEach(d => {
-        const sisa = Math.max(0, d.amount - (d.paid || 0));
-        if (d.status !== "paid") {
-          if (d.kind === "piutang") sumPiutang += sisa;
-          else sumHutang += sisa;
-        }
-      });
-
-      document.getElementById("debt-sum-piutang").textContent = formatRupiah(sumPiutang);
-      document.getElementById("debt-sum-hutang").textContent = formatRupiah(sumHutang);
-      document.getElementById("dash-piutang-total").textContent = "+" + formatRupiah(sumPiutang);
-      document.getElementById("dash-hutang-total").textContent = "Hutang Kita: " + formatRupiah(sumHutang);
-
-      const filtered = debtEntries.filter(d => debtFilter === "all" || d.kind === debtFilter);
-      const container = document.getElementById("debt-list-container");
-      if (!filtered.length) {
-        container.innerHTML = `<p class="text-center text-xs text-slate-400 py-8">Belum ada catatan hutang/piutang.</p>`;
-        return;
-      }
-
-      container.innerHTML = filtered.map(d => {
-        const isPiutang = d.kind === "piutang";
-        const sisa = Math.max(0, d.amount - (d.paid || 0));
-        const isLunas = d.status === "paid" || sisa === 0;
-        return `
-          <div class="soft-card p-4 space-y-2 ${isLunas ? 'opacity-65' : ''}">
-            <div class="flex items-start justify-between">
-              <div>
-                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-md ${isPiutang ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}">
-                  ${isPiutang ? 'Orang Hutang ke Kita' : 'Kita Hutang ke Orang'}
-                </span>
-                <h4 class="text-sm font-extrabold text-slate-800 mt-1">${d.person}</h4>
-                ${d.note ? `<p class="text-[11px] text-slate-500">${d.note}</p>` : ''}
-                ${d.due ? `<p class="text-[10px] text-amber-600 font-semibold mt-0.5">Jatuh tempo: ${d.due}</p>` : ''}
-              </div>
-              <div class="text-right">
-                <span class="text-xs font-extrabold ${isPiutang ? 'text-emerald-600' : 'text-rose-600'}">${formatRupiah(sisa)}</span>
-                <p class="text-[10px] text-slate-400">dari ${formatRupiah(d.amount)}</p>
-              </div>
-            </div>
-            <div class="flex items-center justify-between pt-2 border-t border-slate-100">
-              ${isLunas
-            ? `<span class="text-[11px] font-extrabold text-emerald-600">✓ SUDAH LUNAS</span>`
-            : `<button onclick="payDebtInstallment('${d.id}', ${d.amount}, ${d.paid || 0})" class="px-3 py-1.5 rounded-xl bg-blue-600 text-white text-[11px] font-bold">Bayar / Cicil</button>`
-          }
-              <button onclick="deleteDebtEntry('${d.id}')" class="text-[11px] font-bold text-rose-500">Hapus</button>
-            </div>
-          </div>
-        `;
-      }).join("");
-    };
-
-    // ================= FITUR TO-DO LIST & ALARM ANTI-SLEEP =================
-    const todoAlarmAudio = document.getElementById("todo-alarm-audio");
-    let alarmWorker = null;
-
-    window.previewSelectedAlarm = () => {
-      const soundPath = document.getElementById("todo-alarm-sound").value;
-      todoAlarmAudio.loop = false;
-      todoAlarmAudio.src = soundPath;
-      todoAlarmAudio.volume = 1.0;
-      todoAlarmAudio.play()
-        .then(() => showToast("Memutar pratinjau " + soundPath))
-        .catch(() => showToast("Pastikan file " + soundPath + " sudah ada di folder sound/"));
-    };
-
-    window.stopRingingAlarm = () => {
-      todoAlarmAudio.pause();
-      todoAlarmAudio.currentTime = 0;
-      todoAlarmAudio.loop = true;
-      document.getElementById("modal-alarm-ringing").classList.add("hidden");
-    };
-
-    async function triggerTodoAlarm(todo) {
-      const soundPath = todo.alarmSound || "sound/alaram1.mp3";
-      document.getElementById("ringing-todo-title").textContent = todo.title;
-      document.getElementById("ringing-todo-time").textContent = `${todo.date || 'Hari Ini'} • Pukul ${todo.alarmTime}`;
-      document.getElementById("modal-alarm-ringing").classList.remove("hidden");
-      lucide.createIcons();
-
-      todoAlarmAudio.loop = true;
-      todoAlarmAudio.src = soundPath;
-      todoAlarmAudio.volume = 1.0;
-      todoAlarmAudio.play().catch(() => {
-        showToast(`⏰ ALARM TO-DO: ${todo.title} (${todo.alarmTime})`);
-      });
-
-      if ("Notification" in window && Notification.permission === "granted" && "serviceWorker" in navigator) {
-        const reg = await navigator.serviceWorker.ready.catch(() => null);
-        if (reg) {
-          reg.showNotification("⏰ Alarm To-Do: " + todo.title, {
-            body: `Jadwal pukul ${todo.alarmTime} telah tiba!`,
-            icon: "images/logo.png",
-            badge: "images/logo.png",
-            vibrate: [400, 200, 400, 200, 400],
-            requireInteraction: true,
-            tag: "todo-alarm-" + todo.id
-          });
-        }
-      }
-    }
-
-    function checkTodoAlarmsNow() {
-      if (!currentUser || !todoEntries.length) return;
-      const now = new Date();
-      const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-      const nowTimeStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-
-      todoEntries.forEach(t => {
-        if (t.done || !t.alarmTime || t.alarmFired) return;
-        const targetDate = t.date || todayStr;
-        if (targetDate === todayStr && t.alarmTime === nowTimeStr) {
-          t.alarmFired = true;
-          update(ref(db, `personal_todos/${currentUser.uid}/${t.id}`), { alarmFired: true });
-          triggerTodoAlarm(t);
-        }
-      });
-    }
-
-    function startTodoAlarmWatcher() {
-      if (alarmWorker) alarmWorker.terminate();
-      const workerBlob = new Blob([`setInterval(() => postMessage("tick"), 2000);`], { type: "application/javascript" });
-      alarmWorker = new Worker(URL.createObjectURL(workerBlob));
-      alarmWorker.onmessage = () => checkTodoAlarmsNow();
-      document.addEventListener("visibilitychange", () => {
-        if (!document.hidden) checkTodoAlarmsNow();
-      });
-    }
-
-    window.addTodoItem = async (e) => {
-      e.preventDefault();
-      const title = document.getElementById("todo-title-input").value.trim();
-      const date = document.getElementById("todo-date-input").value;
-      const alarmTime = document.getElementById("todo-time-input").value;
-      const priority = document.getElementById("todo-priority-input").value;
-      const alarmSound = document.getElementById("todo-alarm-sound").value;
-      if (!title) return;
-
-      await push(ref(db, `personal_todos/${currentUser.uid}`), {
-        title,
-        date,
-        alarmTime,
-        priority,
-        alarmSound,
-        alarmFired: false,
-        done: false,
-        createdAt: Date.now()
-      });
-      document.getElementById("todo-title-input").value = "";
-      document.getElementById("todo-time-input").value = "";
-      showToast(alarmTime ? `Tugas & alarm (${alarmTime}) disimpan!` : "Tugas ditambahkan!");
-    };
-
-    window.toggleTodoDone = async (id, currentDone) => {
-      await update(ref(db, `personal_todos/${currentUser.uid}/${id}`), { done: !currentDone });
-    };
-
-    window.deleteTodoItem = async (id) => {
-      await remove(ref(db, `personal_todos/${currentUser.uid}/${id}`));
-    };
-
-    function renderTodoList() {
-      const container = document.getElementById("todo-list-container");
-      const dashPrev = document.getElementById("dash-todo-preview");
-
-      const pending = todoEntries.filter(t => !t.done);
-      dashPrev.innerHTML = pending.length
-        ? pending.slice(0, 3).map(t => `<div class="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-xl"><span class="font-semibold text-slate-700 truncate">• ${t.title} ${t.alarmTime ? '⏰ ' + t.alarmTime : ''}</span><span class="text-[10px] font-bold text-blue-600">${t.priority}</span></div>`).join("")
-        : `<p class="text-slate-400">Semua tugas selesai! 🎉</p>`;
-
-      if (!todoEntries.length) {
-        container.innerHTML = `<p class="text-center text-xs text-slate-400 py-8">Belum ada daftar tugas.</p>`;
-        return;
-      }
-
-      container.innerHTML = todoEntries.map(t => {
-        const soundLabel = (t.alarmSound || "sound/alaram1.mp3").replace("sound/", "").replace(".mp3", "").toUpperCase();
-        return `
-          <div class="soft-card p-3.5 flex items-center justify-between gap-3 ${t.done ? 'opacity-60' : ''}">
-            <div onclick="toggleTodoDone('${t.id}', ${t.done})" class="flex items-center gap-3 flex-1 cursor-pointer min-w-0">
-              <div class="w-5 h-5 rounded-lg border-2 flex items-center justify-center shrink-0 ${t.done ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-blue-400'}">
-                ${t.done ? '✓' : ''}
-              </div>
-              <div class="min-w-0">
-                <h5 class="text-xs font-bold text-slate-800 truncate ${t.done ? 'line-through' : ''}">${t.title}</h5>
-                <span class="text-[10px] text-slate-400">
-                  ${t.date || ''} ${t.alarmTime ? `• <strong class="text-amber-600">⏰ ${t.alarmTime} (${soundLabel})</strong>` : ''} • <strong class="text-blue-600">${t.priority}</strong>
-                </span>
-              </div>
-            </div>
-            <button onclick="deleteTodoItem('${t.id}')" class="text-slate-300 hover:text-rose-500 text-xs p-1">✕</button>
-          </div>
-        `;
-      }).join("");
-    }
-
-    // ================= FITUR PEMUTAR MEDIA LAGU & PLAYLIST EKSTERNAL =================
-    const mediaAudio = document.getElementById("global-media-audio");
-
-    window.loadLocalAudioFiles = (e) => {
-      const files = Array.from(e.target.files || []);
-      files.forEach(f => {
-        mediaPlaylist.push({
-          title: f.name.replace(/\.[^/.]+$/, ""),
-          url: URL.createObjectURL(f),
-          source: "File Perangkat",
-          isExternalPage: false
-        });
-      });
-      renderMediaPlaylist();
-      if (currentTrackIdx === -1 && mediaPlaylist.length > 0) playTrackAt(0);
-    };
-
-    window.addStreamUrlTrack = () => {
-      const customTitle = document.getElementById("media-title-input").value.trim();
-      const url = document.getElementById("media-url-input").value.trim();
-      if (!url) return showToast("Tempel tautan lagu atau playlist terlebih dahulu!");
-
-      const isDirectAudio = /\.(mp3|wav|ogg|m4a|aac)(\?.*)?$/i.test(url) || url.includes("archive.org/download/") || url.includes("raw.githubusercontent.com");
-      mediaPlaylist.push({
-        title: customTitle || (isDirectAudio ? "Audio Stream #" + (mediaPlaylist.length + 1) : "Playlist Eksternal #" + (mediaPlaylist.length + 1)),
-        url,
-        source: isDirectAudio ? "Audio Online Langsung" : "Tautan Playlist Web",
-        isExternalPage: !isDirectAudio
-      });
-
-      document.getElementById("media-title-input").value = "";
-      document.getElementById("media-url-input").value = "";
-      renderMediaPlaylist();
-      playTrackAt(mediaPlaylist.length - 1);
-    };
-
-    window.playTrackAt = (idx) => {
-      if (!mediaPlaylist[idx]) return;
-      currentTrackIdx = idx;
-      const track = mediaPlaylist[idx];
-
-      if (track.isExternalPage) {
-        mediaAudio.pause();
-        updateMediaIcons(false);
-        document.getElementById("media-now-title").textContent = track.title;
-        document.getElementById("media-now-sub").textContent = "Membuka halaman playlist eksternal...";
-        document.getElementById("mini-player-title").textContent = track.title;
-        renderMediaPlaylist();
-        window.open(track.url, "_blank");
-        return;
-      }
-
-      mediaAudio.src = track.url;
-      mediaAudio.play().catch(() => showToast("Gagal memutar tautan ini. Pastikan link berakhiran .mp3"));
-      document.getElementById("media-now-title").textContent = track.title;
-      document.getElementById("media-now-sub").textContent = track.source;
-      document.getElementById("mini-player-title").textContent = track.title;
-      updateMediaIcons(true);
-      renderMediaPlaylist();
-    };
-
-    window.togglePlayMedia = () => {
-      if (!mediaAudio.src) return showToast("Pilih lagu terlebih dahulu di menu Media!");
-      if (mediaAudio.paused) {
-        mediaAudio.play();
-        updateMediaIcons(true);
-      } else {
-        mediaAudio.pause();
-        updateMediaIcons(false);
-      }
-    };
-
-    window.prevTrack = () => {
-      if (!mediaPlaylist.length) return;
-      playTrackAt((currentTrackIdx - 1 + mediaPlaylist.length) % mediaPlaylist.length);
-    };
-
-    window.nextTrack = () => {
-      if (!mediaPlaylist.length) return;
-      playTrackAt((currentTrackIdx + 1) % mediaPlaylist.length);
-    };
-
-    window.seekMedia = (val) => {
-      if (mediaAudio.duration) mediaAudio.currentTime = (val / 100) * mediaAudio.duration;
-    };
-
-    function updateMediaIcons(isPlaying) {
-      const iconName = isPlaying ? "pause" : "play";
-      document.getElementById("mini-play-icon").setAttribute("data-lucide", iconName);
-      document.getElementById("main-play-icon").setAttribute("data-lucide", iconName);
-      lucide.createIcons();
-    }
-
-    mediaAudio.addEventListener("timeupdate", () => {
-      if (!mediaAudio.duration) return;
-      const pct = (mediaAudio.currentTime / mediaAudio.duration) * 100;
-      document.getElementById("media-seek").value = pct;
-      const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-      document.getElementById("media-time-cur").textContent = fmt(mediaAudio.currentTime);
-      document.getElementById("media-time-dur").textContent = fmt(mediaAudio.duration);
-    });
-    mediaAudio.addEventListener("ended", () => window.nextTrack());
-
-    function renderMediaPlaylist() {
-      const el = document.getElementById("media-playlist-container");
-      if (!mediaPlaylist.length) return;
-      el.innerHTML = mediaPlaylist.map((t, i) => `
-        <div onclick="playTrackAt(${i})" class="soft-card p-3 flex items-center justify-between cursor-pointer ${i === currentTrackIdx ? 'border-blue-500 bg-blue-50/50' : ''}">
-          <div class="min-w-0">
-            <h5 class="text-xs font-extrabold text-slate-800 truncate">${t.title}</h5>
-            <span class="text-[10px] text-slate-400">${t.source}</span>
-          </div>
-          <span class="text-xs font-bold text-blue-600 shrink-0">${t.isExternalPage ? '↗ Buka Web' : (i === currentTrackIdx ? '▶ Diputar' : 'Putar')}</span>
-        </div>
-      `).join("");
-    }
-
-    // ================= PROFIL, GRUP & PANEL KONTROL ADMIN =================
-    window.openProfileModal = () => {
-      document.getElementById("profile-modal-avatar").src = currentUser.avatar || "images/logo.png";
-      document.getElementById("profile-modal-name").textContent = currentUser.name;
-      document.getElementById("profile-modal-email").textContent = currentUser.email;
-      document.getElementById("profile-modal-phone").value = currentUser.phone || "";
-      document.getElementById("modal-profile").classList.remove("hidden");
-    };
-
-    window.updateMyProfilePhone = async () => {
-      const phone = normalizePhone(document.getElementById("profile-modal-phone").value);
-      await update(ref(db, "users/" + currentUser.uid), { phone });
-      currentUser.phone = phone;
-      showToast("Nomor HP Anda berhasil disimpan!");
-    };
-
-    window.updateMyProfilePhoto = async (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const b64 = await compressImage(file, 220, 0.75);
-      await update(ref(db, "users/" + currentUser.uid), { avatar: b64 });
-      currentUser.avatar = b64;
-      document.getElementById("profile-modal-avatar").src = b64;
-      document.getElementById("header-avatar").src = b64;
-      document.getElementById("my-story-thumb").src = b64;
-      showToast("Foto profil diperbarui!");
-    };
-
-    window.openCreateGroupModal = () => {
-      const list = Object.values(allUsers).filter(u => u.uid !== currentUser.uid);
-      document.getElementById("group-members-checklist").innerHTML = list.map(u => `
-        <label class="flex items-center gap-2 text-xs font-semibold p-1.5 hover:bg-slate-50 rounded-lg cursor-pointer">
-          <input type="checkbox" value="${u.uid}" class="grp-member-cb accent-blue-600" />
-          <span>${u.name}</span>
-        </label>
-      `).join("");
-      document.getElementById("modal-create-group").classList.remove("hidden");
-    };
-
-    window.createNewGroup = async () => {
-      const name = document.getElementById("new-group-name").value.trim();
-      if (!name) return showToast("Isi nama grup!");
-      const members = { [currentUser.uid]: true };
-      document.querySelectorAll(".grp-member-cb:checked").forEach(cb => { members[cb.value] = true; });
-      await push(ref(db, "groups"), { name, members, createdBy: currentUser.uid, createdAt: Date.now() });
-      closeModal("modal-create-group");
-      showToast("Grup berhasil dibuat!");
-    };
-
-    window.openAdminModal = () => {
-      renderAdminPanel();
-      document.getElementById("modal-admin").classList.remove("hidden");
-    };
-
-    function renderAdminPanel() {
-      if (!currentUser || currentUser.email !== ADMIN_EMAIL) return;
-
-      const pendingPerms = Object.values(allPermissions).filter(p => p.status === "pending");
-      const permBox = document.getElementById("admin-perm-list");
-      permBox.innerHTML = pendingPerms.length
-        ? pendingPerms.map(p => `
-          <div class="bg-amber-50 border border-amber-200 p-3 rounded-2xl flex items-center justify-between gap-2">
-            <p class="text-[11px] font-bold text-slate-800">${p.fromName} ➔ ${p.toName}</p>
-            <div class="flex gap-1.5">
-              <button onclick="decidePermission('${p.pairId}', 'approved')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold">OK</button>
-              <button onclick="decidePermission('${p.pairId}', 'rejected')" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-bold">Tolak</button>
-            </div>
-          </div>
-        `).join("")
-        : `<p class="text-slate-400">Belum ada permintaan izin chat antar kontak.</p>`;
-
-      const others = Object.values(allUsers).filter(u => u.uid !== currentUser.uid);
-      const opts = others.map(u => `<option value="${u.uid}">${u.name}</option>`).join("");
-      document.getElementById("spy-user-a").innerHTML = opts;
-      document.getElementById("spy-user-b").innerHTML = opts;
-
-      document.getElementById("admin-contacts-manage").innerHTML = others.map(u => `
-        <div class="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-xl">
-          <div>
-            <p class="text-xs font-bold text-slate-800">${u.name}</p>
-            <p class="text-[10px] text-slate-400">${u.email} ${u.phone ? '• ' + u.phone : ''}</p>
-          </div>
-          <button onclick="deleteContactByAdmin('${u.uid}', '${escapeAttr(u.name)}')" class="px-3 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-bold">Hapus</button>
-        </div>
-      `).join("") || `<p class="text-xs text-slate-400">Tidak ada akun lain.</p>`;
-    }
-
-    window.decidePermission = async (pairId, status) => {
-      await update(ref(db, "permissions/" + pairId), { status });
-      showToast(status === "approved" ? "Izin chat disetujui!" : "Permintaan ditolak.");
-    };
-
-    window.openSpyChatRoom = () => {
-      const uidA = document.getElementById("spy-user-a").value;
-      const uidB = document.getElementById("spy-user-b").value;
-      if (!uidA || !uidB || uidA === uidB) return showToast("Pilih dua kontak yang berbeda!");
-      closeModal("modal-admin");
-      isSpyMode = true;
-      activeChatTarget = { type: "spy" };
-      document.getElementById("room-title").textContent = `${allUsers[uidA]?.name} ↔ ${allUsers[uidB]?.name}`;
-      document.getElementById("room-subtitle").textContent = "Mode Pantau Admin (Tak Terlihat)";
-      document.getElementById("room-call-buttons").classList.add("hidden");
-      document.getElementById("permission-gate-box").classList.add("hidden");
-      document.getElementById("chat-input-bar").classList.add("hidden");
-      document.getElementById("messages-scroll").classList.remove("hidden");
-      subscribeRoomMessages("chats/" + getPairRoomId(uidA, uidB));
-      document.getElementById("chat-room-view").classList.remove("hidden");
-    };
-
-    window.deleteContactByAdmin = async (uid, name) => {
-      if (!confirm(`Hapus akun "${name}" secara permanen dari server?`)) return;
-      try {
-        await remove(ref(db, "users/" + uid));
-        showToast(`Akun ${name} berhasil dihapus.`);
-      } catch (err) {
-        showToast("Gagal menghapus: pastikan Rules Firebase Admin sudah di-Publish.");
-      }
-    };
-
-    // ================= PANGGILAN SUARA & VIDEO CALL WEBRTC (SINKRON 2 ARAH) =================
-    function playSoftRingtone() {
-      stopSoftRingtone();
-      try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        ringToneInterval = setInterval(() => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.frequency.value = 440;
-          gain.gain.value = 0.08;
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start();
-          setTimeout(() => osc.stop(), 350);
-        }, 1800);
-      } catch (_) { }
-    }
-
-    function stopSoftRingtone() {
-      if (ringToneInterval) clearInterval(ringToneInterval);
-      ringToneInterval = null;
-    }
-
-    function watchCallTermination(callNodeUid) {
-      if (activeCallRefListener) off(activeCallRefListener);
-      activeCallRefListener = ref(db, `calls/${callNodeUid}`);
-      onValue(activeCallRefListener, (snap) => {
-        if (!snap.exists() && activeCallId) {
-          cleanupCallState("Panggilan diakhiri");
-        }
-      });
-    }
-
-    function attachPeerDisconnectHandlers(pc) {
-      pc.onconnectionstatechange = () => {
-        if (["disconnected", "failed", "closed"].includes(pc.connectionState)) {
-          endActiveCall();
-        }
-      };
-      pc.oniceconnectionstatechange = () => {
-        if (["disconnected", "failed", "closed"].includes(pc.iceConnectionState)) {
-          endActiveCall();
-        }
-      };
-    }
-
-    window.startCall = async (mode) => {
-      if (!activeChatTarget || activeChatTarget.type !== "direct") return;
-      const peerUid = activeChatTarget.uid;
-      activeCallId = peerUid;
-      iceCandidateQueue = [];
-
-      document.getElementById("call-peer-name").textContent = activeChatTarget.name;
-      document.getElementById("call-peer-avatar").src = activeChatTarget.avatar || "images/logo.png";
-      document.getElementById("call-status-badge").textContent = "Memanggil...";
-      document.getElementById("incoming-call-actions").classList.add("hidden");
-      document.getElementById("active-call-actions").classList.remove("hidden");
-      document.getElementById("video-streams-wrap").classList.toggle("hidden", mode !== "video");
-      document.getElementById("call-overlay").classList.remove("hidden");
-      lucide.createIcons();
-
-      try {
-        localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: mode === "video" });
-        if (mode === "video") document.getElementById("local-video").srcObject = localStream;
-
-        peerConnection = new RTCPeerConnection(rtcConfig);
-        attachPeerDisconnectHandlers(peerConnection);
-        localStream.getTracks().forEach(t => peerConnection.addTrack(t, localStream));
-
-        peerConnection.ontrack = (ev) => {
-          stopSoftRingtone();
-          const remoteStream = ev.streams[0];
-          const audioEl = document.getElementById("remote-audio");
-          audioEl.srcObject = remoteStream;
-          audioEl.volume = 1.0;
-          audioEl.play().catch(() => { });
-          if (mode === "video") document.getElementById("remote-video").srcObject = remoteStream;
-        };
-
-        const callRef = ref(db, `calls/${peerUid}`);
-        await remove(callRef);
-
-        peerConnection.onicecandidate = (ev) => {
-          if (ev.candidate) push(ref(db, `calls/${peerUid}/callerCandidates`), ev.candidate.toJSON());
-        };
-
-        const offer = await peerConnection.createOffer();
-        await peerConnection.setLocalDescription(offer);
-
-        await set(callRef, {
-          callerUid: currentUser.uid,
-          callerName: currentUser.name,
-          callerAvatar: currentUser.avatar || "images/logo.png",
-          mode,
-          status: "ringing",
-          offer: { type: offer.type, sdp: offer.sdp }
-        });
-
-        watchCallTermination(peerUid);
-        playSoftRingtone();
-
-        onValue(ref(db, `calls/${peerUid}/answer`), async (snap) => {
-          const ans = snap.val();
-          if (ans && peerConnection && !peerConnection.currentRemoteDescription) {
-            stopSoftRingtone();
-            await peerConnection.setRemoteDescription(new RTCSessionDescription(ans));
-            while (iceCandidateQueue.length) {
-              await peerConnection.addIceCandidate(new RTCIceCandidate(iceCandidateQueue.shift())).catch(() => { });
-            }
-            document.getElementById("call-status-badge").textContent = "Terhubung";
-            startCallTimer();
-          }
-        });
-
-        onValue(ref(db, `calls/${peerUid}/calleeCandidates`), async (snap) => {
-          const cands = snap.val();
-          if (!cands || !peerConnection) return;
-          for (const c of Object.values(cands)) {
-            if (peerConnection.remoteDescription) {
-              await peerConnection.addIceCandidate(new RTCIceCandidate(c)).catch(() => { });
-            } else {
-              iceCandidateQueue.push(c);
-            }
-          }
-        });
-      } catch (err) {
-        cleanupCallState("Gagal mengakses mikrofon/kamera: " + err.message);
-      }
-    };
-
-    function handleIncomingCallSignal(callData) {
-      activeCallId = currentUser.uid;
-      window._incomingCallData = callData;
-      document.getElementById("call-peer-name").textContent = callData.callerName;
-      document.getElementById("call-peer-avatar").src = callData.callerAvatar || "images/logo.png";
-      document.getElementById("call-status-badge").textContent = callData.mode === "video" ? "Video Call Masuk..." : "Telepon Masuk...";
-      document.getElementById("incoming-call-actions").classList.remove("hidden");
-      document.getElementById("active-call-actions").classList.add("hidden");
-      document.getElementById("video-streams-wrap").classList.toggle("hidden", callData.mode !== "video");
-      document.getElementById("call-overlay").classList.remove("hidden");
-      watchCallTermination(currentUser.uid);
-      playSoftRingtone();
-      lucide.createIcons();
-    }
-
-    window.acceptIncomingCall = async () => {
-      stopSoftRingtone();
-      const callData = window._incomingCallData;
-      if (!callData) return;
-
-      document.getElementById("incoming-call-actions").classList.add("hidden");
-      document.getElementById("active-call-actions").classList.remove("hidden");
-      document.getElementById("call-status-badge").textContent = "Terhubung";
-      iceCandidateQueue = [];
-
-      try {
-        localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: callData.mode === "video" });
-        if (callData.mode === "video") document.getElementById("local-video").srcObject = localStream;
-
-        peerConnection = new RTCPeerConnection(rtcConfig);
-        attachPeerDisconnectHandlers(peerConnection);
-        localStream.getTracks().forEach(t => peerConnection.addTrack(t, localStream));
-
-        peerConnection.ontrack = (ev) => {
-          const remoteStream = ev.streams[0];
-          const audioEl = document.getElementById("remote-audio");
-          audioEl.srcObject = remoteStream;
-          audioEl.volume = 1.0;
-          audioEl.play().catch(() => { });
-          if (callData.mode === "video") document.getElementById("remote-video").srcObject = remoteStream;
-        };
-
-        const myCallRef = ref(db, `calls/${currentUser.uid}`);
-        peerConnection.onicecandidate = (ev) => {
-          if (ev.candidate) push(ref(db, `calls/${currentUser.uid}/calleeCandidates`), ev.candidate.toJSON());
-        };
-
-        await peerConnection.setRemoteDescription(new RTCSessionDescription(callData.offer));
-        const answer = await peerConnection.createAnswer();
-        await peerConnection.setLocalDescription(answer);
-
-        await update(myCallRef, {
-          status: "connected",
-          answer: { type: answer.type, sdp: answer.sdp }
-        });
-
-        onValue(ref(db, `calls/${currentUser.uid}/callerCandidates`), async (snap) => {
-          const cands = snap.val();
-          if (!cands || !peerConnection) return;
-          for (const c of Object.values(cands)) {
-            await peerConnection.addIceCandidate(new RTCIceCandidate(c)).catch(() => { });
-          }
-        });
-
-        startCallTimer();
-      } catch (err) {
-        cleanupCallState("Gagal menerima panggilan: " + err.message);
-      }
-    };
-
-    window.rejectIncomingCall = async () => {
-      await remove(ref(db, `calls/${currentUser.uid}`)).catch(() => { });
-      cleanupCallState("Panggilan ditolak");
-    };
-
-    window.endActiveCall = async () => {
-      const targetId = activeCallId;
-      activeCallId = null;
-      if (targetId) {
-        await remove(ref(db, `calls/${targetId}`)).catch(() => { });
-      }
-      cleanupCallState("Panggilan selesai");
-    };
-
-    window.forceBoostSpeaker = () => {
-      const audioEl = document.getElementById("remote-audio");
-      audioEl.muted = false;
-      audioEl.volume = 1.0;
-      audioEl.play().then(() => showToast("Speaker suara aktif!")).catch(() => showToast("Suara terhubung."));
-    };
-
-    window.toggleMuteMic = () => {
-      if (!localStream) return;
-      const track = localStream.getAudioTracks()[0];
-      if (track) {
-        track.enabled = !track.enabled;
-        showToast(track.enabled ? "Mikrofon aktif" : "Mikrofon dibisukan");
-      }
-    };
-
-    function startCallTimer() {
-      clearInterval(callTimerInterval);
-      let sec = 0;
-      callTimerInterval = setInterval(() => {
-        sec++;
-        const m = String(Math.floor(sec / 60)).padStart(2, "0");
-        const s = String(sec % 60).padStart(2, "0");
-        document.getElementById("call-timer").textContent = `${m}:${s}`;
-      }, 1000);
-    }
-
-    function cleanupCallState(msg) {
-      stopSoftRingtone();
-      clearInterval(callTimerInterval);
-      if (activeCallRefListener) {
-        off(activeCallRefListener);
-        activeCallRefListener = null;
-      }
-      if (peerConnection) {
-        peerConnection.onconnectionstatechange = null;
-        peerConnection.oniceconnectionstatechange = null;
-        peerConnection.close();
-        peerConnection = null;
-      }
-      if (localStream) {
-        localStream.getTracks().forEach(t => t.stop());
-        localStream = null;
-      }
-      activeCallId = null;
-      document.getElementById("call-overlay").classList.add("hidden");
-      if (msg) showToast(msg);
-    }
-
-    // ================= PENCARIAN GLOBAL BERANDA =================
-    window.handleGlobalSearch = (q) => {
-      const query = q.trim().toLowerCase();
-      if (!query) return;
-      const matchSaved = Object.values(mySavedContacts).find(c => (c.alias || "").toLowerCase().includes(query) || (c.phone || "").includes(query));
-      if (matchSaved) return showToast(`Ditemukan kontak: ${matchSaved.alias} (Buka tab Chat)`);
-      const matchFin = financeEntries.find(f => f.note.toLowerCase().includes(query) || f.category.toLowerCase().includes(query));
-      if (matchFin) return showToast(`Ditemukan keuangan: ${matchFin.note} (${formatRupiah(matchFin.amount)})`);
-      const matchDebt = debtEntries.find(d => d.person.toLowerCase().includes(query));
-      if (matchDebt) return showToast(`Ditemukan catatan hutang: ${matchDebt.person}`);
-    };
-
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js").catch(() => { });
-    }
-    lucide.createIcons();
-
-    // ================= SISTEM TOKEN & ANTREAN NOTIFIKASI PUSH (FCM) =================
-    const VAPID_PUBLIC_KEY = "BH7WZLFMwS-2X7p-jyauJE1lhq6Eooy8KziB7tpkQNXA8qDPEpTT80exala0ueGBREzWsPn4wUr7-1PQsxGr3Gs";
-
-    async function setupPushNotifications(uid) {
-      try {
-        if (!("Notification" in window) || !("serviceWorker" in navigator)) return;
-        const perm = await Notification.requestPermission();
-        if (perm !== "granted") return;
-
-        const reg = await navigator.serviceWorker.register("./sw.js");
-        await navigator.serviceWorker.ready;
-
-        const messaging = getMessaging(app);
-        const token = await getToken(messaging, {
-          vapidKey: VAPID_PUBLIC_KEY,
-          serviceWorkerRegistration: reg
-        });
-
-        if (token) {
-          await update(ref(db, "users/" + uid), {
-            fcmToken: token,
-            tokenUpdatedAt: Date.now()
-          });
-        }
-      } catch (err) {
-        console.log("Info Push Token:", err.message);
-      }
-    }
-
-    const PUSH_WORKER_URL = "https://ngarang-push-worker.ahmadstimik15.workers.dev";
-
- async function queueBackgroundPush(targetUid, title, body) {
-   if (!targetUid || targetUid === currentUser?.uid) return;
-   const targetUser = allUsers[targetUid];
-   if (!targetUser || !targetUser.fcmToken) return;
-
-   await push(ref(db, "push_queue"), {
-     toUid: targetUid,
-     token: targetUser.fcmToken,
-     title,
-     body,
-     url: "/Privatechat/index.html",
-     createdAt: Date.now()
-   });
-
-   fetch(PUSH_WORKER_URL, { method: "POST" }).catch(() => { });
- }
-
-    const _origSendText = window.sendTextMessage;
-    window.sendTextMessage = async () => {
-      const input = document.getElementById("chat-message-input");
-      const previewText = input.value.trim();
-      const target = activeChatTarget;
-      await _origSendText();
-      if (previewText && target && target.type === "direct") {
-        queueBackgroundPush(target.uid, `Pesan dari ${currentUser.name}`, previewText);
-      }
-    };
-
-          await _origSendImg(e);
-      if (target && target.type === "direct") {
-        queueBackgroundPush(target.uid, `Foto dari ${currentUser.name}`, "📷 Mengirim sebuah gambar");
-      }
-    };
-    // ================= SISTEM TOKEN & ANTREAN NOTIFIKASI PUSH (FCM) =================
-    const VAPID_PUBLIC_KEY = "BH7WZLFMwS-2X7p-jyauJE1lhq6Eooy8KziB7tpkQNXA8qDPEpTT80exala0ueGBREzWsPn4wUr7-1PQsxGr3Gs";
-    const PUSH_WORKER_URL = "https://ngarang-push-worker.ahmadstimik15.workers.dev";
-
+    // ================= SISTEM PUSH NOTIFICATION (FCM) =================
     async function setupPushNotifications(uid) {
       try {
         if (!("Notification" in window) || !("serviceWorker" in navigator)) return;
@@ -3177,44 +1370,1787 @@
       fetch(PUSH_WORKER_URL, { method: "POST" }).catch(() => { });
     }
 
-    const _origSendText = window.sendTextMessage;
-    window.sendTextMessage = async () => {
-      const input = document.getElementById("chat-message-input");
-      const previewText = input.value.trim();
-      const target = activeChatTarget;
-      await _origSendText();
-      if (!previewText || !target) return;
-
+    function notifyChatTarget(target, previewBody) {
+      if (!target || !currentUser) return;
       if (target.type === "direct") {
-        queueBackgroundPush(target.uid, `Pesan dari ${currentUser.name}`, previewText);
+        queueBackgroundPush(target.uid, `Pesan dari ${currentUser.name}`, previewBody);
       } else if (target.type === "group" && allGroups[target.gid]?.members) {
         Object.keys(allGroups[target.gid].members).forEach(memberUid => {
           if (memberUid !== currentUser.uid) {
-            queueBackgroundPush(memberUid, `${target.name} • ${currentUser.name}`, previewText);
+            queueBackgroundPush(memberUid, `${target.name} • ${currentUser.name}`, previewBody);
           }
         });
       }
+    }
+
+    // ================= AUTHENTIKASI =================
+    window.switchAuthTab = (mode) => {
+      const isLogin = mode === "login";
+      document.getElementById("form-login").classList.toggle("hidden", !isLogin);
+      document.getElementById("form-register").classList.toggle("hidden", isLogin);
+      document.getElementById("tab-login").className = isLogin
+        ? "flex-1 py-2 text-xs font-bold rounded-xl bg-white text-blue-600 shadow-sm transition"
+        : "flex-1 py-2 text-xs font-bold rounded-xl text-slate-500 transition";
+      document.getElementById("tab-register").className = !isLogin
+        ? "flex-1 py-2 text-xs font-bold rounded-xl bg-white text-blue-600 shadow-sm transition"
+        : "flex-1 py-2 text-xs font-bold rounded-xl text-slate-500 transition";
     };
 
-    const _origStartCall = window.startCall;
-    window.startCall = async (mode) => {
-      const target = activeChatTarget;
-      await _origStartCall(mode);
-      if (target && target.type === "direct") {
-        const label = mode === "video" ? "📹 Video Call Masuk..." : "📞 Panggilan Suara Masuk...";
-        queueBackgroundPush(target.uid, currentUser.name, label);
+    window.checkAdminInput = (val, wrapId) => {
+      const isAdm = val.trim().toLowerCase() === ADMIN_EMAIL;
+      document.getElementById(wrapId).classList.toggle("hidden", !isAdm);
+    };
+
+    window.previewAvatar = async (e, previewId, isReg) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const b64 = await compressImage(file, 260, 0.75);
+      document.getElementById(previewId).src = b64;
+      if (isReg) regAvatarBase64 = b64;
+    };
+
+    window.handleLogin = async (e) => {
+      e.preventDefault();
+      const email = document.getElementById("login-email").value.trim().toLowerCase();
+      const pin = document.getElementById("login-admin-pin").value.trim();
+
+      if (email === ADMIN_EMAIL && pin !== ADMIN_SECRET_PIN) {
+        return showToast("PIN Rahasia Pembuat Aplikasi salah!");
+      }
+      try {
+        showToast("Memeriksa akun...");
+        await signInWithEmailAndPassword(auth, email, INTERNAL_PASS_PREFIX + email);
+      } catch (err) {
+        if (email === ADMIN_EMAIL && (err.code === "auth/user-not-found" || err.code === "auth/invalid-credential")) {
+          try {
+            const cred = await createUserWithEmailAndPassword(auth, email, INTERNAL_PASS_PREFIX + email);
+            await set(ref(db, "users/" + cred.user.uid), {
+              uid: cred.user.uid,
+              name: "Pembuat Aplikasi (Admin)",
+              email,
+              phone: "085239892425",
+              avatar: "images/logo.png",
+              isAdmin: true,
+              createdAt: Date.now()
+            });
+          } catch (regErr) {
+            showToast("Gagal masuk Admin: " + regErr.message);
+          }
+        } else {
+          showToast("Email belum terdaftar atau terjadi kesalahan. Silakan klik tab Daftar Baru.");
+        }
       }
     };
 
-    const _origStartCall = window.startCall;
-    window.startCall = async (mode) => {
-      const target = activeChatTarget;
-      await _origStartCall(mode);
-      if (target && target.type === "direct") {
-        const label = mode === "video" ? "📹 Video Call Masuk..." : "📞 Panggilan Suara Masuk...";
-        queueBackgroundPush(target.uid, currentUser.name, label);
+    window.handleRegister = async (e) => {
+      e.preventDefault();
+      const name = document.getElementById("reg-name").value.trim();
+      const phone = normalizePhone(document.getElementById("reg-phone").value.trim());
+      const email = document.getElementById("reg-email").value.trim().toLowerCase();
+      const secAns = document.getElementById("reg-security").value.trim().toLowerCase();
+      const pin = document.getElementById("reg-admin-pin").value.trim();
+      const isAdmin = email === ADMIN_EMAIL;
+
+      if (isAdmin) {
+        if (pin !== ADMIN_SECRET_PIN) return showToast("PIN Rahasia Admin salah!");
+      } else {
+        if (secAns !== "irham") {
+          return showToast("Jawaban pertanyaan keamanan salah! Silakan tanyakan langsung pada pembuat aplikasi.");
+        }
+      }
+
+      try {
+        showToast("Mendaftarkan akun Anda...");
+        const cred = await createUserWithEmailAndPassword(auth, email, INTERNAL_PASS_PREFIX + email);
+        const avatar = regAvatarBase64 || `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=0072ff&color=fff`;
+        await set(ref(db, "users/" + cred.user.uid), {
+          uid: cred.user.uid,
+          name: isAdmin ? `${name} (Admin)` : name,
+          email,
+          phone,
+          avatar,
+          isAdmin,
+          createdAt: Date.now()
+        });
+        showToast("Pendaftaran berhasil! Selamat datang.");
+      } catch (err) {
+        showToast("Gagal mendaftar: " + (err.code === "auth/email-already-in-use" ? "Email sudah terdaftar, silakan Masuk." : err.message));
       }
     };
+
+    window.logoutUser = async () => {
+      await signOut(auth);
+      location.reload();
+    };
+
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        document.getElementById("auth-screen").classList.remove("hidden");
+        document.getElementById("main-app").classList.add("hidden");
+        return;
+      }
+
+      const snap = await get(ref(db, "users/" + user.uid));
+      let profile = snap.val();
+      if (!profile) {
+        const isAdm = user.email.toLowerCase() === ADMIN_EMAIL;
+        profile = {
+          uid: user.uid,
+          name: isAdm ? "Pembuat Aplikasi (Admin)" : user.email.split("@")[0],
+          email: user.email.toLowerCase(),
+          phone: "",
+          avatar: "images/logo.png",
+          isAdmin: isAdm
+        };
+        await set(ref(db, "users/" + user.uid), profile);
+      }
+
+      currentUser = profile;
+      currentUser.isAdmin = profile.email.toLowerCase() === ADMIN_EMAIL;
+
+      document.getElementById("auth-screen").classList.add("hidden");
+      document.getElementById("main-app").classList.remove("hidden");
+      document.getElementById("header-username").textContent = currentUser.name;
+      document.getElementById("header-avatar").src = currentUser.avatar || "images/logo.png";
+      document.getElementById("my-story-thumb").src = currentUser.avatar || "images/logo.png";
+
+      if (currentUser.isAdmin) {
+        document.getElementById("btn-admin-shield").classList.remove("hidden");
+        document.getElementById("btn-create-group").classList.remove("hidden");
+      }
+
+      initRealtimeListeners();
+      setupPushNotifications(currentUser.uid);
+      startTodoAlarmWatcher();
+      lucide.createIcons();
+    });
+
+    // ================= SINKRONISASI REALTIME FIREBASE =================
+    function initRealtimeListeners() {
+      const uid = currentUser.uid;
+
+      onValue(ref(db, "users"), (snap) => {
+        allUsers = snap.val() || {};
+        renderContactsList();
+        renderAdminPanelData();
+      });
+
+      onValue(ref(db, `user_contacts/${uid}`), (snap) => {
+        mySavedContacts = snap.val() || {};
+        renderContactsList();
+      });
+
+      onValue(ref(db, `call_logs/${uid}`), (snap) => {
+        const val = snap.val() || {};
+        myCallLogs = Object.entries(val).map(([id, v]) => ({ id, ...v })).sort((a, b) => b.createdAt - a.createdAt);
+        if (chatTabFilter === "calls") renderContactsList();
+      });
+
+      onValue(ref(db, "groups"), (snap) => {
+        allGroups = snap.val() || {};
+        renderContactsList();
+      });
+
+      onValue(ref(db, "chat_permissions"), (snap) => {
+        allPermissions = snap.val() || {};
+        renderAdminPanelData();
+        if (activeChatTarget && activeChatTarget.type === "direct") {
+          checkDirectChatPermissionUI(activeChatTarget.uid);
+        }
+      });
+
+      onValue(ref(db, "stories"), (snap) => {
+        allStories = snap.val() || {};
+        renderStoriesBar();
+      });
+
+      onValue(ref(db, `user_data/${uid}/finance`), (snap) => {
+        const val = snap.val() || {};
+        financeEntries = Object.entries(val).map(([id, v]) => ({ id, ...v })).sort((a, b) => b.createdAt - a.createdAt);
+        renderFinanceSummaryAndCharts();
+        renderFinanceList();
+      });
+
+      onValue(ref(db, `user_data/${uid}/debts`), (snap) => {
+        const val = snap.val() || {};
+        debtEntries = Object.entries(val).map(([id, v]) => ({ id, ...v })).sort((a, b) => b.createdAt - a.createdAt);
+        renderDebtsList();
+      });
+
+      onValue(ref(db, `user_data/${uid}/todos`), (snap) => {
+        const val = snap.val() || {};
+        todoEntries = Object.entries(val).map(([id, v]) => ({ id, ...v })).sort((a, b) => (a.done - b.done) || (b.createdAt - a.createdAt));
+        renderTodoList();
+      });
+
+      onValue(ref(db, `user_data/${uid}/playlist`), (snap) => {
+        const val = snap.val() || {};
+        mediaPlaylist = Object.entries(val).map(([id, v]) => ({ id, ...v }));
+        renderMediaPlaylist();
+      });
+
+      // Listener Panggilan Masuk WebRTC
+      onValue(ref(db, "calls"), (snap) => {
+        const calls = snap.val() || {};
+        for (const [callId, callData] of Object.entries(calls)) {
+          if (callData.calleeUid === uid && callData.status === "ringing" && !activeCallId) {
+            handleIncomingCall(callId, callData);
+            break;
+          }
+        }
+      });
+    }
+
+    // ================= BUKU KONTAK PRIBADI ALA WHATSAPP =================
+    function findRegisteredUserForContact(contact) {
+      const cEmail = (contact.email || "").trim().toLowerCase();
+      const cPhone = normalizePhone(contact.phone || "");
+      return Object.values(allUsers).find(u => {
+        if (u.uid === currentUser.uid) return false;
+        if (cEmail && (u.email || "").toLowerCase() === cEmail) return true;
+        if (cPhone && u.phone && normalizePhone(u.phone) === cPhone) return true;
+        return false;
+      }) || null;
+    }
+
+    function getDisplayNameForUid(targetUid) {
+      const saved = Object.values(mySavedContacts).find(c => {
+        const reg = findRegisteredUserForContact(c);
+        return reg && reg.uid === targetUid;
+      });
+      if (saved && saved.alias) return saved.alias;
+      return allUsers[targetUid]?.name || "Pengguna";
+    }
+
+    window.openAddContactModal = (editId = "") => {
+      document.getElementById("contact-edit-id").value = editId;
+      if (editId && mySavedContacts[editId]) {
+        const c = mySavedContacts[editId];
+        document.getElementById("modal-contact-heading").textContent = "Edit Nama / Info Kontak";
+        document.getElementById("contact-alias-input").value = c.alias || "";
+        document.getElementById("contact-phone-input").value = c.phone || "";
+        document.getElementById("contact-email-input").value = c.email || "";
+      } else {
+        document.getElementById("modal-contact-heading").textContent = "Simpan Kontak Baru";
+        document.getElementById("contact-alias-input").value = "";
+        document.getElementById("contact-phone-input").value = "";
+        document.getElementById("contact-email-input").value = "";
+      }
+      document.getElementById("modal-add-contact").classList.remove("hidden");
+    };
+
+    window.savePersonalContact = async (e) => {
+      e.preventDefault();
+      const editId = document.getElementById("contact-edit-id").value;
+      const alias = document.getElementById("contact-alias-input").value.trim();
+      const phone = document.getElementById("contact-phone-input").value.trim();
+      const email = document.getElementById("contact-email-input").value.trim().toLowerCase();
+
+      if (!phone && !email) {
+        return showToast("Isi minimal Nomor Telepon atau Email kontak!");
+      }
+
+      const payload = {
+        alias,
+        phone,
+        email,
+        updatedAt: Date.now()
+      };
+
+      if (editId) {
+        await update(ref(db, `user_contacts/${currentUser.uid}/${editId}`), payload);
+        showToast("Nama & data kontak berhasil diperbarui!");
+      } else {
+        await push(ref(db, `user_contacts/${currentUser.uid}`), { ...payload, createdAt: Date.now() });
+        showToast("Kontak disimpan ke buku alamat Anda!");
+      }
+      closeModal("modal-add-contact");
+    };
+
+    window.deletePersonalContact = async (contactId) => {
+      if (!confirm("Hapus kontak ini dari buku alamat Anda?")) return;
+      await remove(ref(db, `user_contacts/${currentUser.uid}/${contactId}`));
+      showToast("Kontak dihapus.");
+    };
+
+    // ================= IMPOR BANYAK KONTAK SEKALIGUS (HP, CSV, TEKS) =================
+    async function bulkSaveContactsArray(items) {
+      if (!items.length) return showToast("Tidak ada data kontak valid untuk disimpan.");
+      const existingList = Object.values(mySavedContacts);
+      let addedCount = 0;
+
+      for (const item of items) {
+        const alias = (item.alias || "").trim();
+        const phone = (item.phone || "").trim();
+        const email = (item.email || "").trim().toLowerCase();
+        if (!alias || (!phone && !email)) continue;
+
+        const normP = normalizePhone(phone);
+        const alreadyExists = existingList.some(ex =>
+          (email && (ex.email || "").toLowerCase() === email) ||
+          (normP && ex.phone && normalizePhone(ex.phone) === normP)
+        );
+        if (!alreadyExists) {
+          await push(ref(db, `user_contacts/${currentUser.uid}`), {
+            alias,
+            phone,
+            email,
+            createdAt: Date.now()
+          });
+          addedCount++;
+        }
+      }
+      showToast(`Berhasil mengimpor ${addedCount} kontak baru ke buku kontak Anda!`);
+      closeModal("modal-add-contact");
+    }
+
+    window.pickDeviceContacts = async () => {
+      if (!("contacts" in navigator) || !("ContactsManager" in window)) {
+        return showToast("Browser/Perangkat ini belum mendukung akses kontak langsung. Gunakan Upload CSV atau Tempel Teks di bawah.");
+      }
+      try {
+        const props = ["name", "tel", "email"];
+        const selected = await navigator.contacts.select(props, { multiple: true });
+        if (!selected || !selected.length) return;
+        const parsed = selected.map(c => ({
+          alias: (c.name && c.name[0]) || "Kontak HP",
+          phone: (c.tel && c.tel[0]) || "",
+          email: (c.email && c.email[0]) || ""
+        }));
+        await bulkSaveContactsArray(parsed);
+      } catch (err) {
+        showToast("Impor kontak dibatalkan atau gagal: " + err.message);
+      }
+    };
+
+    function parseBulkLines(rawText) {
+      const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const parsed = [];
+      for (const line of lines) {
+        const parts = line.split(/[,;\t|]+/).map(p => p.trim());
+        if (parts.length < 2) continue;
+        const alias = parts[0];
+        let phone = "", email = "";
+        for (let i = 1; i < parts.length; i++) {
+          if (parts[i].includes("@")) email = parts[i];
+          else if (/\d{6,}/.test(parts[i].replace(/\D/g, ""))) phone = parts[i];
+        }
+        if (alias && (phone || email)) parsed.push({ alias, phone, email });
+      }
+      return parsed;
+    }
+
+    window.importContactsFromCSV = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        const parsed = parseBulkLines(ev.target.result || "");
+        await bulkSaveContactsArray(parsed);
+      };
+      reader.readAsText(file);
+    };
+
+    window.importContactsFromText = async () => {
+      const raw = document.getElementById("bulk-contacts-text").value;
+      const parsed = parseBulkLines(raw);
+      await bulkSaveContactsArray(parsed);
+      document.getElementById("bulk-contacts-text").value = "";
+    };
+
+    // ================= LOG RIWAYAT PANGGILAN =================
+    async function recordCallLog(peerUid, callType, direction, statusText) {
+      if (!currentUser || !peerUid) return;
+      await push(ref(db, `call_logs/${currentUser.uid}`), {
+        peerUid,
+        callType,
+        direction,
+        statusText,
+        createdAt: Date.now()
+      });
+    }
+
+    window.setChatTab = (tab) => {
+      chatTabFilter = tab;
+      ["all", "contacts", "calls", "groups"].forEach(t => {
+        document.getElementById("chat-filter-" + t).className = (t === tab)
+          ? "px-3.5 py-1.5 rounded-xl text-xs font-bold bg-blue-600 text-white shrink-0"
+          : "px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-600 shrink-0";
+      });
+      renderContactsList();
+    };
+
+    window.filterChatContacts = (q) => renderContactsList(q.toLowerCase());
+
+    function renderContactsList(searchQ = "") {
+      const box = document.getElementById("contacts-container");
+      let html = "";
+
+      // TAMPILAN TAB RIWAYAT PANGGILAN
+      if (chatTabFilter === "calls") {
+        const filteredLogs = myCallLogs.filter(log => {
+          const dName = getDisplayNameForUid(log.peerUid).toLowerCase();
+          return !searchQ || dName.includes(searchQ);
+        });
+        if (!filteredLogs.length) {
+          box.innerHTML = `<div class="soft-card p-6 text-center text-xs text-slate-400">Belum ada riwayat panggilan suara atau video.</div>`;
+          return;
+        }
+        filteredLogs.forEach(log => {
+          const peer = allUsers[log.peerUid] || { name: "Pengguna", avatar: "images/logo.png" };
+          const dName = getDisplayNameForUid(log.peerUid);
+          const timeStr = new Date(log.createdAt).toLocaleString("id-ID", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+          const isIncoming = log.direction === "incoming";
+          html += `
+            <div class="soft-card p-3.5 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-3 min-w-0">
+                <img src="${peer.avatar || 'images/logo.png'}" class="w-11 h-11 rounded-2xl object-cover border border-slate-100 shrink-0" />
+                <div class="min-w-0">
+                  <h4 class="text-xs font-extrabold text-slate-800 truncate">${dName}</h4>
+                  <p class="text-[11px] ${isIncoming ? 'text-emerald-600' : 'text-blue-600'} font-semibold mt-0.5">
+                    ${isIncoming ? '↙ Masuk' : '↗ Keluar'} • ${log.callType === 'video' ? 'Video Call' : 'Telepon Suara'} (${log.statusText})
+                  </p>
+                  <p class="text-[10px] text-slate-400">${timeStr}</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button onclick="quickCallFromList('${log.peerUid}', 'audio')" class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center" title="Telepon Suara">
+                  <i data-lucide="phone" class="w-4 h-4"></i>
+                </button>
+                <button onclick="quickCallFromList('${log.peerUid}', 'video')" class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center" title="Video Call">
+                  <i data-lucide="video" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>`;
+        });
+        box.innerHTML = html;
+        lucide.createIcons();
+        return;
+      }
+
+      // 1. Tampilkan Grup
+      if (chatTabFilter === "all" || chatTabFilter === "groups") {
+        Object.entries(allGroups).forEach(([gid, g]) => {
+          const isMember = currentUser.isAdmin || (g.members && g.members[currentUser.uid]);
+          if (!isMember) return;
+          if (searchQ && !g.name.toLowerCase().includes(searchQ)) return;
+          html += `
+            <div onclick="openGroupChat('${gid}')" class="soft-card p-3.5 flex items-center gap-3 cursor-pointer active:scale-[0.99] transition">
+              <div class="w-12 h-12 rounded-2xl hero-gradient text-white flex items-center justify-center font-extrabold text-sm shrink-0">
+                GRUP
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between">
+                  <h4 class="text-xs font-extrabold text-slate-800 truncate">${g.name}</h4>
+                  <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600 font-bold">Grup</span>
+                </div>
+                <p class="text-[11px] text-slate-400 truncate mt-0.5">Ketuk untuk membuka obrolan grup</p>
+              </div>
+            </div>`;
+        });
+      }
+
+      // 2. Tampilkan Kontak Pribadi Tersimpan
+      if (chatTabFilter === "all" || chatTabFilter === "contacts") {
+        Object.entries(mySavedContacts).forEach(([cid, c]) => {
+          const regUser = findRegisteredUserForContact(c);
+          const displayName = c.alias || (regUser ? regUser.name : "Kontak");
+          const subIdentity = [c.phone, c.email].filter(Boolean).join(" • ");
+          if (searchQ && !displayName.toLowerCase().includes(searchQ) && !subIdentity.toLowerCase().includes(searchQ)) return;
+
+          if (regUser) {
+            html += `
+              <div class="soft-card p-3.5 flex items-center justify-between gap-2">
+                <div onclick="openDirectChat('${regUser.uid}')" class="flex items-center gap-3 flex-1 min-w-0 cursor-pointer">
+                  <img src="${regUser.avatar || 'images/logo.png'}" class="w-12 h-12 rounded-2xl object-cover border border-slate-100 shrink-0" />
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                      <h4 class="text-xs font-extrabold text-slate-800 truncate">${displayName}</h4>
+                      ${regUser.isAdmin ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 font-extrabold">ADMIN</span>' : ''}
+                    </div>
+                    <p class="text-[11px] text-emerald-600 font-semibold truncate mt-0.5">Terdaftar • ${subIdentity || regUser.email}</p>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button onclick="quickCallFromList('${regUser.uid}', 'audio')" class="p-2 rounded-xl bg-blue-50 text-blue-600" title="Telepon Suara">
+                    <i data-lucide="phone" class="w-3.5 h-3.5"></i>
+                  </button>
+                  <button onclick="quickCallFromList('${regUser.uid}', 'video')" class="p-2 rounded-xl bg-emerald-50 text-emerald-600" title="Video Call">
+                    <i data-lucide="video" class="w-3.5 h-3.5"></i>
+                  </button>
+                  <button onclick="openAddContactModal('${cid}')" class="p-2 rounded-xl bg-slate-100 text-slate-600" title="Edit Nama Kontak">
+                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                  </button>
+                  <button onclick="deletePersonalContact('${cid}')" class="p-2 rounded-xl bg-rose-50 text-rose-500" title="Hapus Kontak">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>`;
+          } else {
+            html += `
+              <div class="soft-card p-3.5 flex items-center justify-between gap-2 bg-slate-50/90">
+                <div onclick="showToast('Kontak ini belum mendaftar di aplikasi Ngarang-Ngarang.')" class="flex items-center gap-3 flex-1 min-w-0 cursor-pointer">
+                  <div class="w-12 h-12 rounded-2xl bg-slate-200 text-slate-500 flex items-center justify-center font-extrabold text-sm shrink-0">
+                    ${displayName.slice(0, 2).toUpperCase()}
+                  </div>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                      <h4 class="text-xs font-extrabold text-slate-700 truncate">${displayName}</h4>
+                      <span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 font-extrabold">Belum Terdaftar</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 truncate mt-0.5">${subIdentity}</p>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button onclick="openAddContactModal('${cid}')" class="p-2 rounded-xl bg-white text-slate-600 border border-slate-200" title="Edit Kontak">
+                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                  </button>
+                  <button onclick="deletePersonalContact('${cid}')" class="p-2 rounded-xl bg-rose-50 text-rose-500" title="Hapus Kontak">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>`;
+          }
+        });
+
+        // 3. Jika Pengguna Biasa belum menyimpan Admin, tampilkan Pembuat Aplikasi agar mudah dihubungi
+        const adminUser = Object.values(allUsers).find(u => u.isAdmin);
+        const alreadySavedAdmin = adminUser && Object.values(mySavedContacts).some(c => findRegisteredUserForContact(c)?.uid === adminUser.uid);
+        if (!currentUser.isAdmin && adminUser && !alreadySavedAdmin) {
+          if (!searchQ || adminUser.name.toLowerCase().includes(searchQ)) {
+            html += `
+              <div onclick="openDirectChat('${adminUser.uid}')" class="soft-card p-3.5 flex items-center gap-3 cursor-pointer border-amber-200 bg-amber-50/40">
+                <img src="${adminUser.avatar || 'images/logo.png'}" class="w-12 h-12 rounded-2xl object-cover border border-amber-300 shrink-0" />
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <h4 class="text-xs font-extrabold text-slate-800 truncate">${adminUser.name}</h4>
+                    <span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 font-extrabold">ADMIN</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 truncate mt-0.5">Pembuat Aplikasi • Ketuk untuk obrolan langsung</p>
+                </div>
+              </div>`;
+          }
+        }
+
+        // 4. Jika Admin login, tampilkan semua pengguna terdaftar agar mudah dipantau
+        if (currentUser.isAdmin) {
+          Object.values(allUsers).forEach(u => {
+            if (u.uid === currentUser.uid) return;
+            const alreadyInSaved = Object.values(mySavedContacts).some(c => findRegisteredUserForContact(c)?.uid === u.uid);
+            if (alreadyInSaved) return;
+            if (searchQ && !u.name.toLowerCase().includes(searchQ) && !u.email.toLowerCase().includes(searchQ)) return;
+            html += `
+              <div onclick="openDirectChat('${u.uid}')" class="soft-card p-3.5 flex items-center gap-3 cursor-pointer">
+                <img src="${u.avatar || 'images/logo.png'}" class="w-12 h-12 rounded-2xl object-cover border border-slate-100 shrink-0" />
+                <div class="flex-1 min-w-0">
+                  <h4 class="text-xs font-extrabold text-slate-800 truncate">${u.name}</h4>
+                  <p class="text-[11px] text-slate-400 truncate mt-0.5">${u.email}</p>
+                </div>
+              </div>`;
+          });
+        }
+      }
+
+      if (!html) {
+        html = `<div class="soft-card p-6 text-center space-y-2">
+          <p class="text-xs font-bold text-slate-600">Buku Kontak Anda Masih Kosong</p>
+          <p class="text-[11px] text-slate-400">Ketuk tombol <b>+ Kontak</b> di kanan atas untuk menyimpan nama & nomor/email teman Anda.</p>
+        </div>`;
+      }
+      box.innerHTML = html;
+      lucide.createIcons();
+    }
+
+    function getPairId(uid1, uid2) {
+      return [uid1, uid2].sort().join("_");
+    }
+
+    window.openDirectChat = (targetUid) => {
+      const peer = allUsers[targetUid];
+      if (!peer) return;
+      isSpyMode = false;
+      activeChatTarget = { type: "direct", uid: targetUid, name: getDisplayNameForUid(targetUid), avatar: peer.avatar };
+      document.getElementById("chat-room-view").classList.remove("hidden");
+      document.getElementById("room-title").textContent = activeChatTarget.name;
+      document.getElementById("room-subtitle").textContent = peer.isAdmin ? "Pembuat Aplikasi (Admin)" : (peer.phone || peer.email);
+      document.getElementById("room-avatar").src = peer.avatar || "images/logo.png";
+      document.getElementById("room-call-buttons").classList.remove("hidden");
+      checkDirectChatPermissionUI(targetUid);
+    };
+
+    function checkDirectChatPermissionUI(targetUid) {
+      const peer = allUsers[targetUid];
+      const allowed = currentUser.isAdmin || peer?.isAdmin || (allPermissions[getPairId(currentUser.uid, targetUid)]?.approved === true);
+      const gate = document.getElementById("permission-gate-box");
+      const msgBox = document.getElementById("messages-scroll");
+      const inputBar = document.getElementById("chat-input-bar");
+
+      if (!allowed) {
+        gate.classList.remove("hidden");
+        msgBox.classList.add("hidden");
+        inputBar.classList.add("hidden");
+        const existingReq = allPermissions[getPairId(currentUser.uid, targetUid)];
+        const btn = document.getElementById("btn-request-perm");
+        if (existingReq && existingReq.status === "pending") {
+          btn.textContent = "Menunggu Persetujuan Pembuat Aplikasi...";
+          btn.disabled = true;
+        } else {
+          btn.textContent = "Kirim Permintaan Izin ke Admin";
+          btn.disabled = false;
+        }
+      } else {
+        gate.classList.add("hidden");
+        msgBox.classList.remove("hidden");
+        inputBar.classList.remove("hidden");
+        subscribeRoomMessages(`chats/${getPairId(currentUser.uid, targetUid)}`);
+      }
+      lucide.createIcons();
+    }
+
+    window.requestChatPermission = async () => {
+      if (!activeChatTarget || activeChatTarget.type !== "direct") return;
+      const pairId = getPairId(currentUser.uid, activeChatTarget.uid);
+      await set(ref(db, `chat_permissions/${pairId}`), {
+        pairId,
+        requesterUid: currentUser.uid,
+        requesterName: currentUser.name,
+        targetUid: activeChatTarget.uid,
+        targetName: allUsers[activeChatTarget.uid]?.name || activeChatTarget.name,
+        status: "pending",
+        approved: false,
+        requestedAt: Date.now()
+      });
+      const adminUser = Object.values(allUsers).find(u => u.isAdmin);
+      if (adminUser) {
+        queueBackgroundPush(adminUser.uid, "Permintaan Izin Chat Baru", `${currentUser.name} meminta izin chat dengan ${activeChatTarget.name}`);
+      }
+      showToast("Permintaan izin terkirim ke Pembuat Aplikasi!");
+    };
+
+    window.openGroupChat = (gid) => {
+      const g = allGroups[gid];
+      if (!g) return;
+      isSpyMode = false;
+      activeChatTarget = { type: "group", gid, name: g.name };
+      document.getElementById("chat-room-view").classList.remove("hidden");
+      document.getElementById("permission-gate-box").classList.add("hidden");
+      document.getElementById("messages-scroll").classList.remove("hidden");
+      document.getElementById("chat-input-bar").classList.remove("hidden");
+      document.getElementById("room-call-buttons").classList.add("hidden");
+      document.getElementById("room-title").textContent = g.name;
+      document.getElementById("room-subtitle").textContent = "Grup Obrolan";
+      document.getElementById("room-avatar").src = "images/logo.png";
+      subscribeRoomMessages(`group_messages/${gid}`);
+    };
+
+    function subscribeRoomMessages(path) {
+      if (activeRoomRef) off(activeRoomRef);
+      activeRoomRef = ref(db, path);
+      onValue(activeRoomRef, (snap) => {
+        const msgs = snap.val() || {};
+        const list = Object.values(msgs).sort((a, b) => a.timestamp - b.timestamp);
+        const scroll = document.getElementById("messages-scroll");
+        scroll.innerHTML = list.map(m => {
+          const isMe = m.senderUid === currentUser.uid;
+          const timeStr = new Date(m.timestamp).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+          const senderLabel = getDisplayNameForUid(m.senderUid);
+          return `
+            <div class="flex flex-col ${isMe ? 'items-end' : 'items-start'}">
+              ${!isMe ? `<span class="text-[10px] font-bold text-slate-400 mb-0.5 ml-1">${senderLabel}</span>` : ''}
+              <div class="max-w-[78%] rounded-2xl px-3.5 py-2.5 shadow-sm ${isMe ? 'btn-gradient text-white rounded-br-sm' : 'bg-white text-slate-800 rounded-bl-sm'}">
+                ${m.image ? `<img src="${m.image}" class="rounded-xl max-h-56 object-cover mb-1.5" />` : ''}
+                ${m.fileData ? `
+                  <div class="flex items-center gap-2.5 p-2 rounded-xl ${isMe ? 'bg-white/15' : 'bg-slate-100'} mb-1">
+                    <div class="w-9 h-9 rounded-lg ${isMe ? 'bg-white text-blue-600' : 'bg-blue-600 text-white'} flex items-center justify-center font-extrabold text-[10px] shrink-0">
+                      ${(m.fileName || 'FILE').split('.').pop().toUpperCase().slice(0, 4)}
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <p class="text-[11px] font-extrabold truncate">${m.fileName || 'Dokumen'}</p>
+                      <p class="text-[9px] ${isMe ? 'text-white/80' : 'text-slate-400'}">${m.fileSize || ''}</p>
+                    </div>
+                    <button type="button" onclick="downloadChatAttachment('${m.fileData}', '${escapeAttr(m.fileName || 'Dokumen')}')"
+                      class="px-2.5 py-1.5 rounded-lg ${isMe ? 'bg-white text-blue-600' : 'bg-blue-600 text-white'} text-[10px] font-extrabold shrink-0">
+                      Unduh
+                    </button>
+                  </div>` : ''}
+                ${m.text ? `<p class="text-xs leading-relaxed break-words">${m.text}</p>` : ''}
+                <span class="block text-[9px] mt-1 text-right ${isMe ? 'text-white/75' : 'text-slate-400'}">${timeStr}</span>
+              </div>
+            </div>`;
+        }).join("");
+        scroll.scrollTop = scroll.scrollHeight;
+      });
+    }
+
+    window.sendTextMessage = async () => {
+      if (isSpyMode || !activeChatTarget) return;
+      const inp = document.getElementById("chat-message-input");
+      const text = inp.value.trim();
+      if (!text) return;
+      inp.value = "";
+      const path = activeChatTarget.type === "direct"
+        ? `chats/${getPairId(currentUser.uid, activeChatTarget.uid)}`
+        : `group_messages/${activeChatTarget.gid}`;
+      await push(ref(db, path), {
+        senderUid: currentUser.uid,
+        senderName: currentUser.name,
+        text,
+        timestamp: Date.now()
+      });
+      notifyChatTarget(activeChatTarget, text);
+    };
+
+    window.sendChatImage = async (e) => {
+      if (isSpyMode || !activeChatTarget) return;
+      const file = e.target.files[0];
+      if (!file) return;
+      showToast("Mengompres & mengirim foto...");
+      const imgB64 = await compressImage(file, 640, 0.72);
+      const path = activeChatTarget.type === "direct"
+        ? `chats/${getPairId(currentUser.uid, activeChatTarget.uid)}`
+        : `group_messages/${activeChatTarget.gid}`;
+      await push(ref(db, path), {
+        senderUid: currentUser.uid,
+        senderName: currentUser.name,
+        image: imgB64,
+        text: "",
+        timestamp: Date.now()
+      });
+      notifyChatTarget(activeChatTarget, "📷 Mengirim sebuah foto");
+    };
+
+    window.sendChatDocument = async (e) => {
+      if (isSpyMode || !activeChatTarget) return;
+      const file = e.target.files[0];
+      if (!file) return;
+      if (file.size > 4.5 * 1024 * 1024) {
+        return showToast("Ukuran file maksimal 4.5 MB agar cepat terkirim di server.");
+      }
+      showToast("Mengunggah lampiran file...");
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        const path = activeChatTarget.type === "direct"
+          ? `chats/${getPairId(currentUser.uid, activeChatTarget.uid)}`
+          : `group_messages/${activeChatTarget.gid}`;
+        await push(ref(db, path), {
+          senderUid: currentUser.uid,
+          senderName: currentUser.name,
+          fileData: ev.target.result,
+          fileName: file.name,
+          fileSize: formatFileSize(file.size),
+          text: "",
+          timestamp: Date.now()
+        });
+        notifyChatTarget(activeChatTarget, `📎 Mengirim file: ${file.name}`);
+        showToast("File berhasil dikirim!");
+      };
+      reader.readAsDataURL(file);
+      e.target.value = "";
+    };
+
+    window.closeChatRoom = () => {
+      if (activeRoomRef) off(activeRoomRef);
+      activeRoomRef = null;
+      activeChatTarget = null;
+      isSpyMode = false;
+      document.getElementById("chat-room-view").classList.add("hidden");
+    };
+    // ================= WEBRTC PANGGILAN SUARA & VIDEO CALL (SUARA JERNIH + SPEAKER) =================
+    function playRingtone(isIncoming = true) {
+      stopRingtone();
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      ringToneInterval = setInterval(() => {
+        if (ctx.state === "suspended") ctx.resume();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(isIncoming ? 520 : 425, ctx.currentTime);
+        gain.gain.setValueAtTime(0.12, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.65);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.65);
+      }, isIncoming ? 1400 : 2200);
+    }
+
+    function stopRingtone() {
+      if (ringToneInterval) {
+        clearInterval(ringToneInterval);
+        ringToneInterval = null;
+      }
+    }
+
+    window.forceBoostSpeaker = () => {
+      const remAudio = document.getElementById("remote-audio");
+      const remVideo = document.getElementById("remote-video");
+      if (remAudio) { remAudio.muted = false; remAudio.volume = 1.0; remAudio.play().catch(() => { }); }
+      if (remVideo) { remVideo.muted = false; remVideo.volume = 1.0; remVideo.play().catch(() => { }); }
+      showToast("Volume speaker panggilan dimaksimalkan!");
+    };
+
+    window.quickCallFromList = (targetUid, callType) => {
+      const peer = allUsers[targetUid];
+      if (!peer) return;
+      const allowed = currentUser.isAdmin || peer.isAdmin || (allPermissions[getPairId(currentUser.uid, targetUid)]?.approved === true);
+      if (!allowed) {
+        openDirectChat(targetUid);
+        return showToast("Ajukan izin ke Admin terlebih dahulu sebelum menelepon kontak ini.");
+      }
+      activeChatTarget = { type: "direct", uid: targetUid, name: getDisplayNameForUid(targetUid), avatar: peer.avatar };
+      startCall(callType);
+    };
+
+    function createPeerConnection(callId, isCaller, callType) {
+      const pc = new RTCPeerConnection(rtcConfig);
+      iceCandidateQueue = [];
+
+      localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
+
+      pc.ontrack = (event) => {
+        const stream = event.streams[0];
+        if (!stream) return;
+        const remAudio = document.getElementById("remote-audio");
+        const remVideo = document.getElementById("remote-video");
+        remAudio.srcObject = stream;
+        remAudio.volume = 1.0;
+        remAudio.play().catch(() => { });
+        if (callType === "video") {
+          remVideo.srcObject = stream;
+          remVideo.volume = 1.0;
+          remVideo.play().catch(() => { });
+        }
+      };
+
+      const candPath = isCaller ? `calls/${callId}/callerCandidates` : `calls/${callId}/calleeCandidates`;
+      pc.onicecandidate = (event) => {
+        if (event.candidate) {
+          push(ref(db, candPath), event.candidate.toJSON());
+        }
+      };
+
+      pc.onconnectionstatechange = () => {
+        if (pc.connectionState === "connected") {
+          stopRingtone();
+          document.getElementById("call-status-badge").textContent = "Terhubung • Suara Jernih";
+          startCallTimer();
+        } else if (pc.connectionState === "disconnected" || pc.connectionState === "failed") {
+          endActiveCall();
+        }
+      };
+
+      return pc;
+    }
+
+    window.startCall = async (callType) => {
+      if (!activeChatTarget || activeChatTarget.type !== "direct") return;
+      const peerUid = activeChatTarget.uid;
+      try {
+        localStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+          video: callType === "video"
+        });
+      } catch (err) {
+        return showToast("Izinkan akses Mikrofon/Kamera browser untuk menelepon!");
+      }
+
+      const callRef = push(ref(db, "calls"));
+      activeCallId = callRef.key;
+      peerConnection = createPeerConnection(activeCallId, true, callType);
+
+      document.getElementById("call-overlay").classList.remove("hidden");
+      document.getElementById("incoming-call-actions").classList.add("hidden");
+      document.getElementById("active-call-actions").classList.remove("hidden");
+      document.getElementById("call-peer-name").textContent = activeChatTarget.name;
+      document.getElementById("call-peer-avatar").src = activeChatTarget.avatar || "images/logo.png";
+      document.getElementById("call-status-badge").textContent = "Memanggil...";
+      document.getElementById("call-timer").textContent = "00:00";
+
+      if (callType === "video") {
+        document.getElementById("video-streams-wrap").classList.remove("hidden");
+        document.getElementById("local-video").srcObject = localStream;
+      } else {
+        document.getElementById("video-streams-wrap").classList.add("hidden");
+      }
+
+      const offer = await peerConnection.createOffer();
+      await peerConnection.setLocalDescription(offer);
+
+      await set(callRef, {
+        callId: activeCallId,
+        callerUid: currentUser.uid,
+        callerName: currentUser.name,
+        callerAvatar: currentUser.avatar || "images/logo.png",
+        calleeUid: peerUid,
+        callType,
+        status: "ringing",
+        offer: { type: offer.type, sdp: offer.sdp },
+        createdAt: Date.now()
+      });
+
+      recordCallLog(peerUid, callType, "outgoing", "Memanggil");
+      queueBackgroundPush(peerUid, `Panggilan ${callType === "video" ? "Video" : "Suara"} Masuk`, `${currentUser.name} sedang menelepon Anda...`);
+      playRingtone(false);
+
+      onValue(ref(db, `calls/${activeCallId}/calleeCandidates`), (snap) => {
+        const cands = snap.val() || {};
+        Object.values(cands).forEach(async (c) => {
+          if (peerConnection && peerConnection.remoteDescription) {
+            await peerConnection.addIceCandidate(new RTCIceCandidate(c)).catch(() => { });
+          } else {
+            iceCandidateQueue.push(c);
+          }
+        });
+      });
+
+      activeCallRefListener = ref(db, `calls/${activeCallId}`);
+      onValue(activeCallRefListener, async (snap) => {
+        const data = snap.val();
+        if (!data || data.status === "ended" || data.status === "rejected") {
+          stopRingtone();
+          cleanupCallResources();
+          showToast(data?.status === "rejected" ? "Panggilan ditolak." : "Panggilan berakhir.");
+          return;
+        }
+        if (data.answer && peerConnection && !peerConnection.currentRemoteDescription) {
+          await peerConnection.setRemoteDescription(new RTCSessionDescription(data.answer));
+          for (const q of iceCandidateQueue) {
+            await peerConnection.addIceCandidate(new RTCIceCandidate(q)).catch(() => { });
+          }
+          iceCandidateQueue = [];
+        }
+      });
+      lucide.createIcons();
+    };
+
+    function handleIncomingCall(callId, callData) {
+      activeCallId = callId;
+      window._incomingCallData = callData;
+      const callerDisplay = getDisplayNameForUid(callData.callerUid);
+
+      document.getElementById("call-overlay").classList.remove("hidden");
+      document.getElementById("incoming-call-actions").classList.remove("hidden");
+      document.getElementById("active-call-actions").classList.add("hidden");
+      document.getElementById("video-streams-wrap").classList.add("hidden");
+      document.getElementById("call-peer-name").textContent = callerDisplay;
+      document.getElementById("call-peer-avatar").src = callData.callerAvatar || "images/logo.png";
+      document.getElementById("call-status-badge").textContent = callData.callType === "video" ? "Video Call Masuk..." : "Telepon Suara Masuk...";
+      document.getElementById("call-timer").textContent = "Ketuk tombol hijau untuk menjawab";
+      playRingtone(true);
+
+      activeCallRefListener = ref(db, `calls/${callId}`);
+      onValue(activeCallRefListener, (snap) => {
+        const d = snap.val();
+        if (!d || d.status === "ended") {
+          stopRingtone();
+          cleanupCallResources();
+        }
+      });
+      lucide.createIcons();
+    }
+
+    window.acceptIncomingCall = async () => {
+      const data = window._incomingCallData;
+      if (!data || !activeCallId) return;
+      stopRingtone();
+
+      try {
+        localStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+          video: data.callType === "video"
+        });
+      } catch (err) {
+        return showToast("Izinkan mikrofon/kamera untuk menjawab panggilan!");
+      }
+
+      document.getElementById("incoming-call-actions").classList.add("hidden");
+      document.getElementById("active-call-actions").classList.remove("hidden");
+      if (data.callType === "video") {
+        document.getElementById("video-streams-wrap").classList.remove("hidden");
+        document.getElementById("local-video").srcObject = localStream;
+      }
+
+      peerConnection = createPeerConnection(activeCallId, false, data.callType);
+      await peerConnection.setRemoteDescription(new RTCSessionDescription(data.offer));
+
+      onValue(ref(db, `calls/${activeCallId}/callerCandidates`), (snap) => {
+        const cands = snap.val() || {};
+        Object.values(cands).forEach(async (c) => {
+          if (peerConnection && peerConnection.remoteDescription) {
+            await peerConnection.addIceCandidate(new RTCIceCandidate(c)).catch(() => { });
+          }
+        });
+      });
+
+      const answer = await peerConnection.createAnswer();
+      await peerConnection.setLocalDescription(answer);
+
+      await update(ref(db, `calls/${activeCallId}`), {
+        status: "connected",
+        answer: { type: answer.type, sdp: answer.sdp }
+      });
+
+      recordCallLog(data.callerUid, data.callType, "incoming", "Terjawab");
+      startCallTimer();
+      lucide.createIcons();
+    };
+
+    window.rejectIncomingCall = async () => {
+      stopRingtone();
+      const data = window._incomingCallData;
+      if (data) recordCallLog(data.callerUid, data.callType, "incoming", "Ditolak");
+      if (activeCallId) {
+        await update(ref(db, `calls/${activeCallId}`), { status: "rejected" }).catch(() => { });
+      }
+      cleanupCallResources();
+    };
+
+    window.endActiveCall = async () => {
+      stopRingtone();
+      if (activeCallId) {
+        await update(ref(db, `calls/${activeCallId}`), { status: "ended" }).catch(() => { });
+      }
+      cleanupCallResources();
+    };
+
+    function cleanupCallResources() {
+      if (activeCallRefListener) off(activeCallRefListener);
+      activeCallRefListener = null;
+      if (callTimerInterval) clearInterval(callTimerInterval);
+      callTimerInterval = null;
+      if (peerConnection) { peerConnection.close(); peerConnection = null; }
+      if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+      activeCallId = null;
+      document.getElementById("call-overlay").classList.add("hidden");
+    }
+
+    function startCallTimer() {
+      if (callTimerInterval) clearInterval(callTimerInterval);
+      let sec = 0;
+      callTimerInterval = setInterval(() => {
+        sec++;
+        const m = String(Math.floor(sec / 60)).padStart(2, "0");
+        const s = String(sec % 60).padStart(2, "0");
+        document.getElementById("call-timer").textContent = `${m}:${s}`;
+      }, 1000);
+    }
+
+    window.toggleMuteMic = () => {
+      if (!localStream) return;
+      const audioTrack = localStream.getAudioTracks()[0];
+      if (!audioTrack) return;
+      audioTrack.enabled = !audioTrack.enabled;
+      showToast(audioTrack.enabled ? "Mikrofon aktif" : "Mikrofon dibisukan (Mute)");
+    };
+
+    // ================= STORY ALA WHATSAPP (24 JAM) =================
+    window.openCreateStoryModal = () => {
+      pendingStoryImage = "";
+      document.getElementById("story-caption-input").value = "";
+      document.getElementById("story-preview-img").classList.add("hidden");
+      document.getElementById("modal-create-story").classList.remove("hidden");
+    };
+
+    window.handleStoryImageSelect = async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      pendingStoryImage = await compressImage(file, 640, 0.75);
+      const prev = document.getElementById("story-preview-img");
+      prev.src = pendingStoryImage;
+      prev.classList.remove("hidden");
+    };
+
+    window.publishStory = async () => {
+      const caption = document.getElementById("story-caption-input").value.trim();
+      if (!caption && !pendingStoryImage) return showToast("Tulis teks status atau pilih foto terlebih dahulu!");
+
+      await push(ref(db, "stories"), {
+        uid: currentUser.uid,
+        authorName: currentUser.name,
+        authorAvatar: currentUser.avatar || "images/logo.png",
+        caption,
+        image: pendingStoryImage,
+        createdAt: Date.now(),
+        expiresAt: Date.now() + 24 * 60 * 60 * 1000,
+        views: {}
+      });
+      closeModal("modal-create-story");
+      showToast("Story Anda berhasil dibagikan selama 24 jam!");
+    };
+
+    function renderStoriesBar() {
+      const box = document.getElementById("story-list-container");
+      const now = Date.now();
+      const validStories = Object.entries(allStories)
+        .map(([id, s]) => ({ id, ...s }))
+        .filter(s => (s.expiresAt || (s.createdAt + 86400000)) > now)
+        .sort((a, b) => b.createdAt - a.createdAt);
+
+      box.innerHTML = validStories.map(s => {
+        const seen = s.views && s.views[currentUser.uid];
+        const label = s.uid === currentUser.uid ? "Anda" : getDisplayNameForUid(s.uid);
+        return `
+          <button onclick="viewStory('${s.id}')" class="flex flex-col items-center shrink-0 w-16">
+            <div class="story-ring ${seen ? 'seen' : ''} w-14 h-14">
+              <img src="${s.image || s.authorAvatar || 'images/logo.png'}" class="w-full h-full rounded-full object-cover border-2 border-white" />
+            </div>
+            <span class="text-[11px] font-semibold text-slate-700 mt-1 truncate w-full text-center">${label}</span>
+          </button>`;
+      }).join("");
+    }
+
+    window.viewStory = async (storyId) => {
+      const s = allStories[storyId];
+      if (!s) return;
+      currentViewingStory = { id: storyId, ...s };
+      await set(ref(db, `stories/${storyId}/views/${currentUser.uid}`), true);
+
+      document.getElementById("viewer-story-avatar").src = s.authorAvatar || "images/logo.png";
+      document.getElementById("viewer-story-name").textContent = s.uid === currentUser.uid ? "Story Saya" : getDisplayNameForUid(s.uid);
+      document.getElementById("viewer-story-time").textContent = new Date(s.createdAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+      document.getElementById("viewer-story-text").textContent = s.caption || "";
+
+      const imgEl = document.getElementById("viewer-story-image");
+      if (s.image) {
+        imgEl.src = s.image;
+        imgEl.classList.remove("hidden");
+      } else {
+        imgEl.classList.add("hidden");
+      }
+
+      const viewCount = Object.keys(s.views || {}).length;
+      document.getElementById("viewer-story-views").textContent = `👁️ Dilihat oleh ${viewCount} orang`;
+      document.getElementById("btn-delete-story").classList.toggle("hidden", !(s.uid === currentUser.uid || currentUser.isAdmin));
+      document.getElementById("modal-view-story").classList.remove("hidden");
+    };
+
+    window.deleteCurrentStory = async () => {
+      if (!currentViewingStory) return;
+      await remove(ref(db, `stories/${currentViewingStory.id}`));
+      closeModal("modal-view-story");
+      showToast("Story dihapus.");
+    };
+
+    // ================= KEUANGAN HARIAN & HUTANG PIUTANG (TERPADU) =================
+    window.switchFinanceSubTab = (sub) => {
+      activeFinanceSubTab = sub;
+      const isBook = sub === "bookkeeping";
+
+      document.getElementById("subtab-btn-bookkeeping").className = isBook
+        ? "flex-1 py-2 rounded-xl text-xs font-extrabold bg-white text-blue-600 shadow transition"
+        : "flex-1 py-2 rounded-xl text-xs font-extrabold text-white transition";
+      document.getElementById("subtab-btn-debt").className = !isBook
+        ? "flex-1 py-2 rounded-xl text-xs font-extrabold bg-white text-blue-600 shadow transition"
+        : "flex-1 py-2 rounded-xl text-xs font-extrabold text-white transition";
+
+      document.getElementById("fin-header-summary").classList.toggle("hidden", !isBook);
+      document.getElementById("debt-header-summary").classList.toggle("hidden", isBook);
+      document.getElementById("finance-bookkeeping-section").classList.toggle("hidden", !isBook);
+      document.getElementById("finance-debt-section").classList.toggle("hidden", isBook);
+
+      const addBtn = document.getElementById("btn-finance-primary-add");
+      if (isBook) {
+        addBtn.textContent = "+ Catat Keuangan";
+        addBtn.onclick = () => openFinanceModal();
+      } else {
+        addBtn.textContent = "+ Catat Hutang";
+        addBtn.onclick = () => openDebtModal();
+      }
+    };
+
+    window.openFinanceModal = () => {
+      document.getElementById("fin-input-date").value = new Date().toISOString().split("T")[0];
+      document.getElementById("fin-input-amount").value = "";
+      document.getElementById("fin-input-note").value = "";
+      document.getElementById("modal-finance").classList.remove("hidden");
+    };
+
+    window.saveFinanceEntry = async (e) => {
+      e.preventDefault();
+      const type = document.querySelector('input[name="finType"]:checked').value;
+      const category = document.getElementById("fin-input-cat").value;
+      const amount = Number(document.getElementById("fin-input-amount").value);
+      const note = document.getElementById("fin-input-note").value.trim();
+      const date = document.getElementById("fin-input-date").value;
+
+      await push(ref(db, `user_data/${currentUser.uid}/finance`), {
+        type, category, amount, note, date, createdAt: Date.now()
+      });
+      closeModal("modal-finance");
+      showToast("Catatan keuangan berhasil disimpan!");
+    };
+
+    window.deleteFinanceEntry = async (id) => {
+      if (!confirm("Hapus catatan transaksi ini?")) return;
+      await remove(ref(db, `user_data/${currentUser.uid}/finance/${id}`));
+    };
+
+    function renderFinanceSummaryAndCharts() {
+      const todayStr = new Date().toISOString().split("T")[0];
+      const monthPrefix = todayStr.slice(0, 7);
+      let totalIn = 0, totalOut = 0, monthOut = 0, todayOut = 0;
+      const catTotals = {};
+
+      financeEntries.forEach(item => {
+        const amt = Number(item.amount || 0);
+        if (item.type === "income") {
+          totalIn += amt;
+        } else {
+          totalOut += amt;
+          if ((item.date || "").startsWith(monthPrefix)) monthOut += amt;
+          if (item.date === todayStr) todayOut += amt;
+          catTotals[item.category] = (catTotals[item.category] || 0) + amt;
+        }
+      });
+
+      const net = totalIn - totalOut;
+      document.getElementById("fin-net-balance").textContent = formatRupiah(net);
+      document.getElementById("fin-total-in").textContent = "+" + formatRupiah(totalIn);
+      document.getElementById("fin-total-out").textContent = "-" + formatRupiah(totalOut);
+      document.getElementById("fin-today-out").textContent = formatRupiah(todayOut);
+
+      document.getElementById("dash-expense-total").textContent = formatRupiah(monthOut);
+      document.getElementById("dash-balance-info").textContent = "Saldo: " + formatRupiah(net);
+
+      const barsBox = document.getElementById("fin-category-bars");
+      const sortedCats = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
+      if (!sortedCats.length) {
+        barsBox.innerHTML = `<p class="text-slate-400">Belum ada data pengeluaran.</p>`;
+        return;
+      }
+      barsBox.innerHTML = sortedCats.slice(0, 5).map(([cat, val]) => {
+        const pct = totalOut > 0 ? Math.round((val / totalOut) * 100) : 0;
+        return `
+          <div>
+            <div class="flex justify-between font-bold text-slate-700 mb-1">
+              <span>${cat}</span>
+              <span>${formatRupiah(val)} (${pct}%)</span>
+            </div>
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full btn-gradient rounded-full" style="width:${pct}%"></div>
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    window.renderFinanceList = () => {
+      const fType = document.getElementById("fin-filter-type").value;
+      const fCat = document.getElementById("fin-filter-cat").value;
+      const box = document.getElementById("finance-list-container");
+
+      const filtered = financeEntries.filter(item => {
+        if (fType !== "all" && item.type !== fType) return false;
+        if (fCat !== "all" && item.category !== fCat) return false;
+        return true;
+      });
+
+      if (!filtered.length) {
+        box.innerHTML = `<div class="soft-card p-5 text-center text-xs text-slate-400">Belum ada transaksi sesuai filter ini.</div>`;
+        return;
+      }
+
+      box.innerHTML = filtered.map(item => {
+        const isInc = item.type === "income";
+        return `
+          <div class="soft-card p-3.5 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] px-2 py-0.5 rounded-full font-extrabold ${isInc ? 'bg-emerald-50 text-emerald-600' : 'bg-blue-50 text-blue-600'}">${item.category}</span>
+                <span class="text-[10px] text-slate-400">${item.date || ''}</span>
+              </div>
+              <p class="text-xs font-bold text-slate-800 truncate mt-1">${item.note}</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="text-xs font-extrabold ${isInc ? 'text-emerald-600' : 'text-rose-500'}">
+                ${isInc ? '+' : '-'}${formatRupiah(item.amount)}
+              </span>
+              <button onclick="deleteFinanceEntry('${item.id}')" class="p-1.5 rounded-lg bg-slate-100 text-slate-400 hover:text-rose-500">✕</button>
+            </div>
+          </div>`;
+      }).join("");
+    };
+
+    window.exportFinanceCSV = () => {
+      if (!financeEntries.length) return showToast("Belum ada data untuk diunduh.");
+      let csv = "Tanggal,Jenis,Kategori,Keterangan,Nominal\n";
+      financeEntries.forEach(i => {
+        csv += `"${i.date}","${i.type === 'income' ? 'Pemasukan' : 'Pengeluaran'}","${i.category}","${(i.note || '').replace(/"/g, '""')}",${i.amount}\n`;
+      });
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `Pembukuan_Keuangan_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+    };
+
+    // ================= CATATAN HUTANG & PIUTANG =================
+    window.openDebtModal = () => {
+      document.getElementById("debt-person").value = "";
+      document.getElementById("debt-amount").value = "";
+      document.getElementById("debt-note").value = "";
+      document.getElementById("debt-due").value = "";
+      document.getElementById("modal-debt").classList.remove("hidden");
+    };
+
+    window.saveDebtEntry = async (e) => {
+      e.preventDefault();
+      const kind = document.querySelector('input[name="debtKind"]:checked').value;
+      const person = document.getElementById("debt-person").value.trim();
+      const amount = Number(document.getElementById("debt-amount").value);
+      const note = document.getElementById("debt-note").value.trim();
+      const dueDate = document.getElementById("debt-due").value;
+
+      await push(ref(db, `user_data/${currentUser.uid}/debts`), {
+        kind, person, amount, note, dueDate, paid: false, createdAt: Date.now()
+      });
+      closeModal("modal-debt");
+      showToast("Catatan hutang tersimpan!");
+    };
+
+    window.setDebtFilter = (f) => {
+      debtFilter = f;
+      ["all", "piutang", "hutang"].forEach(k => {
+        document.getElementById("debt-tab-" + k).className = (k === f)
+          ? "flex-1 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white"
+          : "flex-1 py-2 rounded-xl text-xs font-bold text-slate-600";
+      });
+      renderDebtsList();
+    };
+
+    window.toggleDebtPaid = async (id, currentPaid) => {
+      await update(ref(db, `user_data/${currentUser.uid}/debts/${id}`), { paid: !currentPaid });
+      showToast(!currentPaid ? "Ditandai LUNAS!" : "Status dikembalikan ke Belum Lunas.");
+    };
+
+    window.deleteDebtEntry = async (id) => {
+      if (!confirm("Hapus catatan hutang ini?")) return;
+      await remove(ref(db, `user_data/${currentUser.uid}/debts/${id}`));
+    };
+
+    function renderDebtsList() {
+      let activePiutang = 0, activeHutang = 0;
+      debtEntries.forEach(d => {
+        if (!d.paid) {
+          if (d.kind === "piutang") activePiutang += Number(d.amount || 0);
+          else activeHutang += Number(d.amount || 0);
+        }
+      });
+
+      document.getElementById("debt-sum-piutang").textContent = formatRupiah(activePiutang);
+      document.getElementById("debt-sum-hutang").textContent = formatRupiah(activeHutang);
+      document.getElementById("dash-piutang-total").textContent = "+" + formatRupiah(activePiutang);
+      document.getElementById("dash-hutang-total").textContent = "Hutang Kita: " + formatRupiah(activeHutang);
+
+      const box = document.getElementById("debt-list-container");
+      const filtered = debtEntries.filter(d => debtFilter === "all" || d.kind === debtFilter);
+      if (!filtered.length) {
+        box.innerHTML = `<div class="soft-card p-6 text-center text-xs text-slate-400">Belum ada catatan hutang/piutang.</div>`;
+        return;
+      }
+
+      box.innerHTML = filtered.map(d => {
+        const isPiutang = d.kind === "piutang";
+        return `
+          <div class="soft-card p-4 ${d.paid ? 'opacity-65' : ''}">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="text-[10px] px-2 py-0.5 rounded-full font-extrabold ${isPiutang ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'}">
+                  ${isPiutang ? 'Orang Hutang ke Kita' : 'Kita Hutang ke Orang'}
+                </span>
+                <h4 class="text-sm font-extrabold text-slate-800 mt-1 ${d.paid ? 'line-through' : ''}">${d.person}</h4>
+                ${d.note ? `<p class="text-xs text-slate-500 mt-0.5">${d.note}</p>` : ''}
+                ${d.dueDate ? `<p class="text-[10px] text-amber-600 font-bold mt-1">Jatuh Tempo: ${d.dueDate}</p>` : ''}
+              </div>
+              <div class="text-right">
+                <p class="text-sm font-extrabold ${isPiutang ? 'text-emerald-600' : 'text-rose-600'}">${formatRupiah(d.amount)}</p>
+                <span class="text-[10px] font-bold ${d.paid ? 'text-emerald-600' : 'text-amber-600'}">${d.paid ? '✓ LUNAS' : 'Belum Lunas'}</span>
+              </div>
+            </div>
+            <div class="flex items-center justify-end gap-2 mt-3 pt-2.5 border-t border-slate-100">
+              <button onclick="toggleDebtPaid('${d.id}', ${d.paid})"
+                class="px-3 py-1.5 rounded-xl text-[11px] font-bold ${d.paid ? 'bg-slate-100 text-slate-600' : 'bg-emerald-600 text-white'}">
+                ${d.paid ? 'Batalkan Lunas' : 'Tandai Lunas'}
+              </button>
+              <button onclick="deleteDebtEntry('${d.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-500 text-[11px] font-bold">Hapus</button>
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    // ================= TO-DO LIST & ALARM (sound/alaram1.mp3 - alaram5.mp3) =================
+    window.previewSelectedAlarm = () => {
+      const soundPath = document.getElementById("todo-alarm-sound").value;
+      const audio = document.getElementById("todo-alarm-audio");
+      audio.loop = false;
+      audio.src = soundPath;
+      audio.play().then(() => {
+        showToast("Memutar pratinjau nada alarm...");
+      }).catch(() => {
+        showToast("File audio tidak ditemukan di folder sound/ atau diblokir browser.");
+      });
+    };
+
+    window.addTodoItem = async (e) => {
+      e.preventDefault();
+      const title = document.getElementById("todo-title-input").value.trim();
+      const date = document.getElementById("todo-date-input").value || new Date().toISOString().split("T")[0];
+      const time = document.getElementById("todo-time-input").value || "";
+      const priority = document.getElementById("todo-priority-input").value;
+      const alarmSound = document.getElementById("todo-alarm-sound").value;
+
+      if (!title) return;
+      await push(ref(db, `user_data/${currentUser.uid}/todos`), {
+        title,
+        date,
+        time,
+        priority,
+        alarmSound,
+        alarmTriggered: false,
+        done: false,
+        createdAt: Date.now()
+      });
+
+      document.getElementById("todo-title-input").value = "";
+      document.getElementById("todo-time-input").value = "";
+      showToast(time ? `Tugas disimpan dengan alarm pukul ${time}!` : "Tugas ditambahkan!");
+    };
+
+    window.toggleTodoDone = async (id, curDone) => {
+      await update(ref(db, `user_data/${currentUser.uid}/todos/${id}`), { done: !curDone });
+    };
+
+    window.deleteTodoItem = async (id) => {
+      await remove(ref(db, `user_data/${currentUser.uid}/todos/${id}`));
+    };
+
+    function startTodoAlarmWatcher() {
+      if (window._todoAlarmTimer) clearInterval(window._todoAlarmTimer);
+      window._todoAlarmTimer = setInterval(() => {
+        if (!currentUser || !todoEntries.length) return;
+        const now = new Date();
+        const todayStr = now.toISOString().split("T")[0];
+        const hh = String(now.getHours()).padStart(2, "0");
+        const mm = String(now.getMinutes()).padStart(2, "0");
+        const currentHHMM = `${hh}:${mm}`;
+
+        for (const item of todoEntries) {
+          if (!item.done && item.time && !item.alarmTriggered) {
+            const targetDate = item.date || todayStr;
+            if (targetDate === todayStr && item.time === currentHHMM) {
+              triggerTodoAlarm(item);
+              break;
+            }
+          }
+        }
+      }, 3000);
+    }
+
+    async function triggerTodoAlarm(item) {
+      await update(ref(db, `user_data/${currentUser.uid}/todos/${item.id}`), { alarmTriggered: true });
+
+      const audio = document.getElementById("todo-alarm-audio");
+      audio.loop = true;
+      audio.src = item.alarmSound || "sound/alaram1.mp3";
+      audio.play().catch(() => { });
+
+      document.getElementById("ringing-todo-title").textContent = item.title;
+      document.getElementById("ringing-todo-time").textContent = `Jadwal Pukul ${item.time} • Prioritas ${item.priority}`;
+      document.getElementById("modal-alarm-ringing").classList.remove("hidden");
+      lucide.createIcons();
+
+      if ("Notification" in window && Notification.permission === "granted") {
+        new Notification("⏰ Alarm To-Do Ngarang-Ngarang", {
+          body: `${item.title} (${item.time})`,
+          icon: "images/logo.png"
+        });
+      }
+    }
+
+    window.stopRingingAlarm = () => {
+      const audio = document.getElementById("todo-alarm-audio");
+      audio.pause();
+      audio.currentTime = 0;
+      document.getElementById("modal-alarm-ringing").classList.add("hidden");
+    };
+
+    function renderTodoList() {
+      const box = document.getElementById("todo-list-container");
+      const dashPrev = document.getElementById("dash-todo-preview");
+
+      const pending = todoEntries.filter(t => !t.done);
+      dashPrev.innerHTML = pending.length
+        ? pending.slice(0, 3).map(t => `<div class="flex items-center justify-between"><span class="truncate">• ${t.title}</span><span class="text-[10px] font-bold text-blue-600 shrink-0 ml-2">${t.time ? '⏰ ' + t.time : (t.date || '')}</span></div>`).join("")
+        : "Semua tugas selesai! Tidak ada tugas tertunda.";
+
+      if (!todoEntries.length) {
+        box.innerHTML = `<div class="soft-card p-6 text-center text-xs text-slate-400">Belum ada daftar tugas.</div>`;
+        return;
+      }
+
+      box.innerHTML = todoEntries.map(t => {
+        const badgeColor = t.priority === "Penting" ? "bg-rose-50 text-rose-600" : (t.priority === "Biasa" ? "bg-blue-50 text-blue-600" : "bg-emerald-50 text-emerald-600");
+        const soundNum = (t.alarmSound || "sound/alaram1.mp3").replace(/\D/g, "") || "1";
+        return `
+          <div class="soft-card p-3.5 flex items-center justify-between gap-2.5 ${t.done ? 'opacity-60' : ''}">
+            <button onclick="toggleTodoDone('${t.id}', ${t.done})"
+              class="w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 ${t.done ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300'}">
+              ${t.done ? '✓' : ''}
+            </button>
+            <div class="flex-1 min-w-0">
+              <p class="text-xs font-bold text-slate-800 ${t.done ? 'line-through' : ''}">${t.title}</p>
+              <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                <span class="text-[9px] px-2 py-0.5 rounded-full font-extrabold ${badgeColor}">${t.priority}</span>
+                ${t.date ? `<span class="text-[10px] text-slate-400">${t.date}</span>` : ''}
+                ${t.time ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 font-extrabold">⏰ ${t.time} (Nada ${soundNum})</span>` : ''}
+              </div>
+            </div>
+            <button onclick="deleteTodoItem('${t.id}')" class="p-1.5 rounded-lg bg-slate-100 text-slate-400 hover:text-rose-500">✕</button>
+          </div>`;
+      }).join("");
+    }
+
+    // ================= PEMUTAR MEDIA LAGU & PLAYLIST EKSTERNAL =================
+    const mediaAudio = document.getElementById("global-media-audio");
+
+    window.loadLocalAudioFiles = (e) => {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      files.forEach(f => {
+        mediaPlaylist.push({
+          id: "local_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+          title: f.name.replace(/\.[^/.]+$/, ""),
+          url: URL.createObjectURL(f),
+          isLocal: true
+        });
+      });
+      renderMediaPlaylist();
+      if (currentTrackIdx === -1) playTrackAt(0);
+      showToast(`${files.length} lagu lokal dimuat!`);
+    };
+
+    window.addStreamUrlTrack = async () => {
+      const urlInp = document.getElementById("media-url-input");
+      const titleInp = document.getElementById("media-title-input");
+      const url = urlInp.value.trim();
+      if (!url) return showToast("Tempel tautan MP3 atau playlist eksternal terlebih dahulu!");
+      const title = titleInp.value.trim() || url.split("/").pop().split("?")[0] || "Tautan Playlist Audio";
+      urlInp.value = "";
+      titleInp.value = "";
+      await push(ref(db, `user_data/${currentUser.uid}/playlist`), {
+        title, url, isLocal: false, createdAt: Date.now()
+      });
+      showToast("Tautan lagu/playlist disimpan!");
+    };
+
+    window.deletePlaylistTrack = async (id, isLocal) => {
+      if (isLocal) {
+        mediaPlaylist = mediaPlaylist.filter(t => t.id !== id);
+        renderMediaPlaylist();
+      } else {
+        await remove(ref(db, `user_data/${currentUser.uid}/playlist/${id}`));
+      }
+    };
+
+    function renderMediaPlaylist() {
+      const box = document.getElementById("media-playlist-container");
+      if (!mediaPlaylist.length) {
+        box.innerHTML = `<p class="text-xs text-slate-400">Belum ada lagu di daftar putar. Ketuk "+ Pilih Lagu" di atas.</p>`;
+        return;
+      }
+      box.innerHTML = mediaPlaylist.map((t, idx) => {
+        const active = idx === currentTrackIdx;
+        return `
+          <div class="soft-card p-3 flex items-center justify-between gap-2 ${active ? 'border-blue-500 bg-blue-50/40' : ''}">
+            <div onclick="playTrackAt(${idx})" class="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer">
+              <div class="w-9 h-9 rounded-xl ${active ? 'btn-gradient text-white' : 'bg-slate-100 text-slate-600'} flex items-center justify-center text-xs font-extrabold shrink-0">
+                ${active ? '▶' : idx + 1}
+              </div>
+              <div class="min-w-0">
+                <p class="text-xs font-extrabold text-slate-800 truncate">${t.title}</p>
+                <p class="text-[10px] text-slate-400">${t.isLocal ? 'File Perangkat Lokal' : 'Tautan Playlist Online'}</p>
+              </div>
+            </div>
+            <button onclick="deletePlaylistTrack('${t.id}', ${!!t.isLocal})" class="p-1.5 text-slate-400 hover:text-rose-500">✕</button>
+          </div>`;
+      }).join("");
+    }
+
+    window.playTrackAt = (idx) => {
+      if (!mediaPlaylist[idx]) return;
+      currentTrackIdx = idx;
+      const track = mediaPlaylist[idx];
+      mediaAudio.src = track.url;
+      mediaAudio.play().catch(() => showToast("Gagal memutar tautan audio ini (pastikan link langsung ke file audio/MP3)."));
+      document.getElementById("media-now-title").textContent = track.title;
+      document.getElementById("mini-player-title").textContent = track.title;
+      document.getElementById("media-now-sub").textContent = track.isLocal ? "Memutar dari penyimpanan perangkat" : "Memutar dari tautan playlist";
+      updatePlayIcons(true);
+      renderMediaPlaylist();
+    };
+
+    window.togglePlayMedia = () => {
+      if (!mediaPlaylist.length) return showToast("Pilih lagu terlebih dahulu!");
+      if (currentTrackIdx === -1) return playTrackAt(0);
+      if (mediaAudio.paused) {
+        mediaAudio.play();
+        updatePlayIcons(true);
+      } else {
+        mediaAudio.pause();
+        updatePlayIcons(false);
+      }
+    };
+
+    window.nextTrack = () => {
+      if (!mediaPlaylist.length) return;
+      playTrackAt((currentTrackIdx + 1) % mediaPlaylist.length);
+    };
+
+    window.prevTrack = () => {
+      if (!mediaPlaylist.length) return;
+      playTrackAt((currentTrackIdx - 1 + mediaPlaylist.length) % mediaPlaylist.length);
+    };
+
+    window.seekMedia = (val) => {
+      if (mediaAudio.duration) {
+        mediaAudio.currentTime = (val / 100) * mediaAudio.duration;
+      }
+    };
+
+    function updatePlayIcons(isPlaying) {
+      document.getElementById("mini-play-icon").setAttribute("data-lucide", isPlaying ? "pause" : "play");
+      document.getElementById("main-play-icon").setAttribute("data-lucide", isPlaying ? "pause" : "play");
+      lucide.createIcons();
+    }
+
+    mediaAudio.ontimeupdate = () => {
+      if (!mediaAudio.duration) return;
+      document.getElementById("media-seek").value = (mediaAudio.currentTime / mediaAudio.duration) * 100;
+      const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+      document.getElementById("media-time-cur").textContent = fmt(mediaAudio.currentTime);
+      document.getElementById("media-time-dur").textContent = fmt(mediaAudio.duration);
+    };
+    mediaAudio.onended = () => nextTrack();
+
+    // ================= PROFIL, GRUP & PANEL KONTROL ADMIN =================
+    window.openProfileModal = () => {
+      document.getElementById("profile-modal-avatar").src = currentUser.avatar || "images/logo.png";
+      document.getElementById("profile-modal-name").textContent = currentUser.name;
+      document.getElementById("profile-modal-email").textContent = currentUser.email;
+      document.getElementById("profile-modal-phone").value = currentUser.phone || "";
+      document.getElementById("modal-profile").classList.remove("hidden");
+    };
+
+    window.updateMyProfilePhone = async () => {
+      const phone = normalizePhone(document.getElementById("profile-modal-phone").value.trim());
+      await update(ref(db, `users/${currentUser.uid}`), { phone });
+      currentUser.phone = phone;
+      showToast("Nomor HP profil Anda berhasil diperbarui!");
+    };
+
+    window.updateMyProfilePhoto = async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const b64 = await compressImage(file, 260, 0.75);
+      await update(ref(db, `users/${currentUser.uid}`), { avatar: b64 });
+      currentUser.avatar = b64;
+      document.getElementById("header-avatar").src = b64;
+      document.getElementById("my-story-thumb").src = b64;
+      document.getElementById("profile-modal-avatar").src = b64;
+      showToast("Foto profil berhasil diperbarui!");
+    };
+
+    window.openCreateGroupModal = () => {
+      if (!currentUser.isAdmin) return;
+      const list = document.getElementById("group-members-checklist");
+      list.innerHTML = Object.values(allUsers).filter(u => u.uid !== currentUser.uid).map(u => `
+        <label class="flex items-center gap-2.5 p-1.5 rounded-xl hover:bg-slate-50 cursor-pointer">
+          <input type="checkbox" value="${u.uid}" class="grp-member-cb accent-blue-600" />
+          <span class="text-xs font-bold text-slate-700">${u.name}</span>
+        </label>`).join("");
+      document.getElementById("modal-create-group").classList.remove("hidden");
+    };
+
+    window.createNewGroup = async () => {
+      const name = document.getElementById("new-group-name").value.trim();
+      if (!name) return showToast("Masukkan nama grup!");
+      const members = { [currentUser.uid]: true };
+      document.querySelectorAll(".grp-member-cb:checked").forEach(cb => { members[cb.value] = true; });
+      await push(ref(db, "groups"), { name, createdBy: currentUser.uid, members, createdAt: Date.now() });
+      closeModal("modal-create-group");
+      showToast("Grup obrolan berhasil dibuat!");
+    };
+
+    window.openAdminModal = () => {
+      if (!currentUser.isAdmin) return;
+      renderAdminPanelData();
+      document.getElementById("modal-admin").classList.remove("hidden");
+    };
+
+    function renderAdminPanelData() {
+      if (!currentUser?.isAdmin) return;
+      const permBox = document.getElementById("admin-perm-list");
+      const reqs = Object.values(allPermissions);
+      permBox.innerHTML = reqs.length ? reqs.map(r => `
+        <div class="p-2.5 rounded-2xl bg-slate-50 border flex items-center justify-between gap-2">
+          <div>
+            <p class="font-bold text-slate-800">${r.requesterName} ⇄ ${r.targetName}</p>
+            <span class="text-[10px] ${r.approved ? 'text-emerald-600' : 'text-amber-600'} font-bold">
+              ${r.approved ? 'Diizinkan' : 'Menunggu Persetujuan'}
+            </span>
+          </div>
+          <div class="flex gap-1">
+            ${!r.approved ? `<button onclick="setPairPermission('${r.pairId}', true)" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold">Izinkan</button>` : ''}
+            <button onclick="setPairPermission('${r.pairId}', false)" class="px-2.5 py-1 rounded-lg bg-rose-500 text-white font-bold">Cabut</button>
+          </div>
+        </div>`).join("") : "Belum ada permintaan izin chat.";
+
+      const opts = Object.values(allUsers).map(u => `<option value="${u.uid}">${u.name}</option>`).join("");
+      document.getElementById("spy-user-a").innerHTML = opts;
+      document.getElementById("spy-user-b").innerHTML = opts;
+
+      const manageBox = document.getElementById("admin-contacts-manage");
+      manageBox.innerHTML = Object.values(allUsers).filter(u => !u.isAdmin).map(u => `
+        <div class="flex items-center justify-between p-2 rounded-xl bg-slate-50 text-xs">
+          <span class="font-bold text-slate-700">${u.name} (${u.email})</span>
+          <button onclick="adminDeleteContact('${u.uid}')" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold">Hapus Akun</button>
+        </div>`).join("") || "<p class='text-xs text-slate-400'>Belum ada pengguna lain.</p>";
+    }
+
+    window.setPairPermission = async (pairId, allow) => {
+      await update(ref(db, `chat_permissions/${pairId}`), { approved: allow, status: allow ? "approved" : "revoked" });
+      showToast(allow ? "Izin chat diberikan!" : "Izin chat dicabut!");
+    };
+
+    window.openSpyChatRoom = () => {
+      const uidA = document.getElementById("spy-user-a").value;
+      const uidB = document.getElementById("spy-user-b").value;
+      if (!uidA || !uidB || uidA === uidB) return showToast("Pilih 2 kontak yang berbeda!");
+      closeModal("modal-admin");
+      isSpyMode = true;
+      activeChatTarget = { type: "spy", pairId: getPairId(uidA, uidB) };
+      document.getElementById("chat-room-view").classList.remove("hidden");
+      document.getElementById("permission-gate-box").classList.add("hidden");
+      document.getElementById("messages-scroll").classList.remove("hidden");
+      document.getElementById("chat-input-bar").classList.add("hidden");
+      document.getElementById("room-call-buttons").classList.add("hidden");
+      document.getElementById("room-title").textContent = `Pantau: ${allUsers[uidA]?.name} & ${allUsers[uidB]?.name}`;
+      document.getElementById("room-subtitle").textContent = "Mode Pemantauan Admin (Hanya Baca)";
+      subscribeRoomMessages(`chats/${getPairId(uidA, uidB)}`);
+    };
+
+    window.adminDeleteContact = async (targetUid) => {
+      if (!confirm("Yakin ingin menghapus akun pengguna ini secara permanen?")) return;
+      await remove(ref(db, `users/${targetUid}`));
+      showToast("Akun berhasil dihapus dari daftar server.");
+    };
+
+    window.handleGlobalSearch = (q) => {
+      if (!q.trim()) return;
+      switchPage("page-chat");
+      filterChatContacts(q);
+    };
+
+    lucide.createIcons();
   </script>
 </body>
 
