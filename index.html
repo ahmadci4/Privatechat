@@ -162,7 +162,7 @@
       class="fixed top-4 left-1/2 -translate-x-1/2 z-[130] hidden px-4 py-2.5 rounded-2xl text-xs font-semibold text-white bg-slate-900/90 backdrop-blur-md shadow-xl text-center max-w-[90%]">
     </div>
 
-    <!-- ================= LAYAR 0: LOGIN / DAFTAR ================= -->
+    <!-- ================= LAYAR 0: LOGIN / DAFTAR TANPA SANDI ================= -->
     <div id="auth-screen" class="hero-gradient w-full h-full flex flex-col justify-between p-6 overflow-y-auto z-50">
       <div class="flex items-center justify-between pt-2">
         <span
@@ -190,8 +190,7 @@
             class="flex-1 py-2 text-xs font-bold rounded-xl text-slate-500 transition">Daftar Baru</button>
         </div>
 
-        <!-- Form Masuk -->
-        <!-- Form Masuk -->
+        <!-- Form Masuk (Email atau Nomor HP Tanpa Sandi) -->
         <form id="form-login" onsubmit="handleLogin(event)" class="space-y-3">
           <div>
             <label class="text-[11px] font-bold text-slate-500 ml-1">Email atau Nomor HP / WhatsApp</label>
@@ -217,7 +216,7 @@
             Masuk</button>
         </form>
 
-        <!-- Form Daftar Baru -->
+        <!-- Form Daftar Baru (Cukup Nomor HP atau Email) -->
         <form id="form-register" onsubmit="handleRegister(event)" class="space-y-2.5 hidden">
           <div class="flex items-center gap-3 bg-slate-50 p-2.5 rounded-2xl border border-slate-200/70">
             <img id="reg-avatar-preview" src="https://ui-avatars.com/api/?name=User&background=0072ff&color=fff"
@@ -242,7 +241,7 @@
           <div class="flex items-center bg-slate-100 rounded-2xl px-3.5 py-2.5 border border-slate-200/70">
             <i data-lucide="phone" class="w-4 h-4 text-blue-500 mr-2.5"></i>
             <input type="tel" id="reg-phone" oninput="checkAdminRegisterInput()"
-              placeholder="Nomor HP / WA (Contoh: 0812... atau +62812...)"
+              placeholder="Nomor HP / WA (081..., +6281..., atau 6281...)"
               class="bg-transparent w-full text-sm outline-none" />
           </div>
 
@@ -261,58 +260,6 @@
               <input type="password" id="reg-admin-pin" placeholder="PIN Rahasia Admin"
                 class="bg-transparent w-full text-sm outline-none" />
             </div>
-          </div>
-
-          <button type="submit" class="btn-gradient w-full py-3 rounded-2xl font-bold text-sm">Daftar & Masuk</button>
-        </form>
-
-        <!-- Form Daftar Baru -->
-        <form id="form-register" onsubmit="handleRegister(event)" class="space-y-2.5 hidden">
-          <div class="flex items-center gap-3 bg-slate-50 p-2.5 rounded-2xl border border-slate-200/70">
-            <img id="reg-avatar-preview" src="https://ui-avatars.com/api/?name=User&background=0072ff&color=fff"
-              class="w-12 h-12 rounded-2xl object-cover border border-blue-200" />
-            <div class="flex-1">
-              <p class="text-xs font-bold text-slate-700">Foto Profil (Opsional)</p>
-              <label
-                class="inline-block mt-1 text-[11px] font-semibold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-lg cursor-pointer">
-                Pilih Foto
-                <input type="file" accept="image/*" onchange="previewAvatar(event, 'reg-avatar-preview', true)"
-                  class="hidden" />
-              </label>
-            </div>
-          </div>
-
-          <div class="flex items-center bg-slate-100 rounded-2xl px-3.5 py-2.5 border border-slate-200/70">
-            <i data-lucide="user" class="w-4 h-4 text-blue-500 mr-2.5"></i>
-            <input type="text" id="reg-name" required placeholder="Nama Panggilan Anda"
-              class="bg-transparent w-full text-sm outline-none" />
-          </div>
-
-          <div class="flex items-center bg-slate-100 rounded-2xl px-3.5 py-2.5 border border-slate-200/70">
-            <i data-lucide="phone" class="w-4 h-4 text-blue-500 mr-2.5"></i>
-            <input type="tel" id="reg-phone" placeholder="Nomor HP / WhatsApp (Opsional)"
-              class="bg-transparent w-full text-sm outline-none" />
-          </div>
-
-          <div class="flex items-center bg-slate-100 rounded-2xl px-3.5 py-2.5 border border-slate-200/70">
-            <i data-lucide="mail" class="w-4 h-4 text-blue-500 mr-2.5"></i>
-            <input type="email" id="reg-email" oninput="checkAdminInput(this.value, 'reg-admin-pin-wrap')" required
-              placeholder="Alamat Email Anda" class="bg-transparent w-full text-sm outline-none" />
-          </div>
-
-          <div id="reg-admin-pin-wrap" class="hidden">
-            <div class="flex items-center bg-amber-50 rounded-2xl px-3.5 py-2.5 border border-amber-300">
-              <i data-lucide="shield-check" class="w-4 h-4 text-amber-600 mr-2.5"></i>
-              <input type="password" id="reg-admin-pin" placeholder="PIN Rahasia Admin"
-                class="bg-transparent w-full text-sm outline-none" />
-            </div>
-          </div>
-
-          <div class="bg-blue-50/80 p-3 rounded-2xl border border-blue-100">
-            <label class="text-[11px] font-bold text-blue-700 block mb-1">Pertanyaan Keamanan:</label>
-            <p class="text-[11px] text-slate-600 mb-1.5">Siapakah nama panggilan anak dari pembuat aplikasi?</p>
-            <input type="text" id="reg-security" required placeholder="Tulis jawaban di sini..."
-              class="bg-white w-full rounded-xl px-3 py-2 text-xs font-semibold outline-none border border-blue-200" />
           </div>
 
           <button type="submit" class="btn-gradient w-full py-3 rounded-2xl font-bold text-sm">Daftar & Masuk</button>
@@ -507,9 +454,7 @@
               class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-600 shrink-0">Grup</button>
           </div>
 
-          <div id="contacts-container" class="px-5 pt-3 space-y-2.5 pb-6">
-            <!-- Daftar kontak pribadi & grup dirender JS -->
-          </div>
+          <div id="contacts-container" class="px-5 pt-3 space-y-2.5 pb-6"></div>
         </div>
 
         <!-- Ruang Percakapan Aktif -->
@@ -541,7 +486,6 @@
             </div>
           </div>
 
-          <!-- Banner Izin Chat Antar Kontak -->
           <div id="permission-gate-box" class="hidden flex-1 flex flex-col items-center justify-center p-6 text-center">
             <div class="w-16 h-16 rounded-3xl bg-amber-100 text-amber-600 flex items-center justify-center mb-3">
               <i data-lucide="lock" class="w-8 h-8"></i>
@@ -555,10 +499,8 @@
             </button>
           </div>
 
-          <!-- Area Pesan -->
           <div id="messages-scroll" class="flex-1 overflow-y-auto p-4 space-y-2.5 no-scrollbar"></div>
 
-          <!-- Input Kirim Pesan -->
           <div id="chat-input-bar" class="bg-white px-3 py-2.5 border-t border-slate-200/80 flex items-center gap-1.5 shrink-0">
             <label
               class="w-9 h-9 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center cursor-pointer shrink-0"
@@ -597,7 +539,6 @@
             </button>
           </div>
 
-          <!-- Switcher Sub-Tab Keuangan vs Hutang Piutang -->
           <div class="flex bg-white/20 backdrop-blur-md p-1 rounded-2xl mb-3 relative z-10">
             <button id="subtab-btn-bookkeeping" onclick="switchFinanceSubTab('bookkeeping')"
               class="flex-1 py-2 rounded-xl text-xs font-extrabold bg-white text-blue-600 shadow transition">
@@ -609,7 +550,6 @@
             </button>
           </div>
 
-          <!-- Ringkasan Saldo Pembukuan -->
           <div id="fin-header-summary" class="glass-pill rounded-3xl p-4 text-white relative z-10">
             <p class="text-[11px] text-white/85 font-medium">Sisa Saldo Bersih</p>
             <h3 id="fin-net-balance" class="text-2xl font-extrabold mt-0.5">Rp 0</h3>
@@ -625,7 +565,6 @@
             </div>
           </div>
 
-          <!-- Ringkasan Hutang & Piutang -->
           <div id="debt-header-summary" class="hidden grid grid-cols-2 gap-3 relative z-10">
             <div class="glass-pill rounded-2xl p-3.5 text-white">
               <span class="text-[10px] uppercase tracking-wider text-white/80 font-bold">Hutang Orang ke Kita</span>
@@ -638,7 +577,6 @@
           </div>
         </div>
 
-        <!-- KONTEN SUB-TAB 1: PEMBUKUAN KEUANGAN -->
         <div id="finance-bookkeeping-section" class="px-5 pt-4 space-y-4">
           <div class="soft-card p-3.5 space-y-2.5">
             <div class="flex items-center gap-2">
@@ -681,7 +619,6 @@
           </div>
         </div>
 
-        <!-- KONTEN SUB-TAB 2: HUTANG & PIUTANG -->
         <div id="finance-debt-section" class="hidden px-5 pt-4 space-y-3">
           <div class="flex bg-white p-1 rounded-2xl shadow-sm">
             <button id="debt-tab-all" onclick="setDebtFilter('all')"
@@ -1230,6 +1167,7 @@
     <audio id="global-media-audio"></audio>
     <audio id="todo-alarm-audio" loop></audio>
   </div>
+
   <!-- ================= FIREBASE SDK & LOGIKA LENGKAP SUPER-APP ================= -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -1237,7 +1175,7 @@
     import { getDatabase, ref, set, get, push, update, remove, onValue, off } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
     import { getMessaging, getToken } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
 
-    // KONFIGURASI FIREBASE ASLI PROYEK ANDA
+    // KONFIGURASI FIREBASE PROYEK ANDA
     const firebaseConfig = {
       apiKey: "AIzaSyBkZlhPrLWp8TJZv2JdXS43ojiDOQhpibA",
       authDomain: "private-chat-b102f.firebaseapp.com",
@@ -1255,8 +1193,9 @@
 
     // KONSTANTA ADMIN, KEAMANAN & PUSH NOTIFICATION
     const ADMIN_EMAIL = "ahmadstimik15@gmail.com";
+    const ADMIN_PHONE = "6285239892425";
     const ADMIN_SECRET_PIN = "202699";
-    const INTERNAL_PASS_PREFIX = "NgarangApp#2026_";
+    const SESSION_STORAGE_KEY = "ngarang_active_uid";
     const VAPID_PUBLIC_KEY = "BH7WZLFMwS-2X7p-jyauJE1lhq6Eooy8KziB7tpkQNXA8qDPEpTT80exala0ueGBREzWsPn4wUr7-1PQsxGr3Gs";
     const PUSH_WORKER_URL = "https://ngarang-push-worker.ahmadstimik15.workers.dev";
 
@@ -1433,110 +1372,7 @@
       }
     }
 
-    // ================= AUTHENTIKASI =================
-    window.switchAuthTab = (mode) => {
-      const isLogin = mode === "login";
-      document.getElementById("form-login").classList.toggle("hidden", !isLogin);
-      document.getElementById("form-register").classList.toggle("hidden", isLogin);
-      document.getElementById("tab-login").className = isLogin
-        ? "flex-1 py-2 text-xs font-bold rounded-xl bg-white text-blue-600 shadow-sm transition"
-        : "flex-1 py-2 text-xs font-bold rounded-xl text-slate-500 transition";
-      document.getElementById("tab-register").className = !isLogin
-        ? "flex-1 py-2 text-xs font-bold rounded-xl bg-white text-blue-600 shadow-sm transition"
-        : "flex-1 py-2 text-xs font-bold rounded-xl text-slate-500 transition";
-    };
-
-    window.checkAdminInput = (val, wrapId) => {
-      const isAdm = val.trim().toLowerCase() === ADMIN_EMAIL;
-      document.getElementById(wrapId).classList.toggle("hidden", !isAdm);
-    };
-
-    window.previewAvatar = async (e, previewId, isReg) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const b64 = await compressImage(file, 260, 0.75);
-      document.getElementById(previewId).src = b64;
-      if (isReg) regAvatarBase64 = b64;
-    };
-
-    window.handleLogin = async (e) => {
-      e.preventDefault();
-      const email = document.getElementById("login-email").value.trim().toLowerCase();
-      const pin = document.getElementById("login-admin-pin").value.trim();
-
-      if (email === ADMIN_EMAIL && pin !== ADMIN_SECRET_PIN) {
-        return showToast("PIN Rahasia Pembuat Aplikasi salah!");
-      }
-      try {
-        showToast("Memeriksa akun...");
-        await signInWithEmailAndPassword(auth, email, INTERNAL_PASS_PREFIX + email);
-      } catch (err) {
-        if (email === ADMIN_EMAIL && (err.code === "auth/user-not-found" || err.code === "auth/invalid-credential")) {
-          try {
-            const cred = await createUserWithEmailAndPassword(auth, email, INTERNAL_PASS_PREFIX + email);
-            await set(ref(db, "users/" + cred.user.uid), {
-              uid: cred.user.uid,
-              name: "Pembuat Aplikasi (Admin)",
-              email,
-              phone: "085239892425",
-              avatar: "images/logo.png",
-              isAdmin: true,
-              createdAt: Date.now()
-            });
-          } catch (regErr) {
-            showToast("Gagal masuk Admin: " + regErr.message);
-          }
-        } else {
-          showToast("Email belum terdaftar atau terjadi kesalahan. Silakan klik tab Daftar Baru.");
-        }
-      }
-    };
-
-    window.handleRegister = async (e) => {
-      e.preventDefault();
-      const name = document.getElementById("reg-name").value.trim();
-      const phone = normalizePhone(document.getElementById("reg-phone").value.trim());
-      const email = document.getElementById("reg-email").value.trim().toLowerCase();
-      const secAns = document.getElementById("reg-security").value.trim().toLowerCase();
-      const pin = document.getElementById("reg-admin-pin").value.trim();
-      const isAdmin = email === ADMIN_EMAIL;
-
-      if (isAdmin) {
-        if (pin !== ADMIN_SECRET_PIN) return showToast("PIN Rahasia Admin salah!");
-      } else {
-        if (secAns !== "raya") {
-          return showToast("Jawaban pertanyaan keamanan salah! Silakan tanyakan langsung pada pembuat aplikasi.");
-        }
-      }
-
-      try {
-        showToast("Mendaftarkan akun Anda...");
-        const cred = await createUserWithEmailAndPassword(auth, email, INTERNAL_PASS_PREFIX + email);
-        const avatar = regAvatarBase64 || `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=0072ff&color=fff`;
-        await set(ref(db, "users/" + cred.user.uid), {
-          uid: cred.user.uid,
-          name: isAdmin ? `${name} (Admin)` : name,
-          email,
-          phone,
-          avatar,
-          isAdmin,
-          createdAt: Date.now()
-        });
-        showToast("Pendaftaran berhasil! Selamat datang.");
-      } catch (err) {
-        showToast("Gagal mendaftar: " + (err.code === "auth/email-already-in-use" ? "Email sudah terdaftar, silakan Masuk." : err.message));
-      }
-    };
-
-    window.logoutUser = async () => {
-      await signOut(auth);
-      location.reload();
-    };
-
     // ================= AUTHENTIKASI TANPA SANDI (EMAIL ATAU NOMOR HP) =================
-    const ADMIN_PHONE = "6285239892425";
-    const SESSION_STORAGE_KEY = "ngarang_active_uid";
-
     function isAdminIdentifier(rawVal) {
       const val = String(rawVal || "").trim().toLowerCase();
       if (!val) return false;
@@ -1636,7 +1472,6 @@
           return activateUserSession(matched);
         }
 
-        // Jika Admin belum pernah dibuat di database, buatkan otomatis
         if (isAdm) {
           const newUid = "admin_" + Date.now();
           const adminProfile = {
@@ -1738,6 +1573,7 @@
 
       activateUserSession(profile);
     });
+
     // ================= SINKRONISASI REALTIME FIREBASE =================
     function initRealtimeListeners() {
       const uid = currentUser.uid;
@@ -1802,7 +1638,6 @@
         renderMediaPlaylist();
       });
 
-      // Listener Panggilan Masuk WebRTC
       onValue(ref(db, "calls"), (snap) => {
         const calls = snap.val() || {};
         for (const [callId, callData] of Object.entries(calls)) {
@@ -1863,13 +1698,7 @@
         return showToast("Isi minimal Nomor Telepon atau Email kontak!");
       }
 
-      const payload = {
-        alias,
-        phone,
-        email,
-        updatedAt: Date.now()
-      };
-
+      const payload = { alias, phone, email, updatedAt: Date.now() };
       if (editId) {
         await update(ref(db, `user_contacts/${currentUser.uid}/${editId}`), payload);
         showToast("Nama & data kontak berhasil diperbarui!");
@@ -1886,7 +1715,6 @@
       showToast("Kontak dihapus.");
     };
 
-    // ================= IMPOR BANYAK KONTAK SEKALIGUS (HP, CSV, TEKS) =================
     async function bulkSaveContactsArray(items) {
       if (!items.length) return showToast("Tidak ada data kontak valid untuk disimpan.");
       const existingList = Object.values(mySavedContacts);
@@ -1905,10 +1733,7 @@
         );
         if (!alreadyExists) {
           await push(ref(db, `user_contacts/${currentUser.uid}`), {
-            alias,
-            phone,
-            email,
-            createdAt: Date.now()
+            alias, phone, email, createdAt: Date.now()
           });
           addedCount++;
         }
@@ -1971,15 +1796,10 @@
       document.getElementById("bulk-contacts-text").value = "";
     };
 
-    // ================= LOG RIWAYAT PANGGILAN =================
     async function recordCallLog(peerUid, callType, direction, statusText) {
       if (!currentUser || !peerUid) return;
       await push(ref(db, `call_logs/${currentUser.uid}`), {
-        peerUid,
-        callType,
-        direction,
-        statusText,
-        createdAt: Date.now()
+        peerUid, callType, direction, statusText, createdAt: Date.now()
       });
     }
 
@@ -1999,7 +1819,6 @@
       const box = document.getElementById("contacts-container");
       let html = "";
 
-      // TAMPILAN TAB RIWAYAT PANGGILAN
       if (chatTabFilter === "calls") {
         const filteredLogs = myCallLogs.filter(log => {
           const dName = getDisplayNameForUid(log.peerUid).toLowerCase();
@@ -2041,7 +1860,6 @@
         return;
       }
 
-      // 1. Tampilkan Grup
       if (chatTabFilter === "all" || chatTabFilter === "groups") {
         Object.entries(allGroups).forEach(([gid, g]) => {
           const isMember = currentUser.isAdmin || (g.members && g.members[currentUser.uid]);
@@ -2063,7 +1881,6 @@
         });
       }
 
-      // 2. Tampilkan Kontak Pribadi Tersimpan
       if (chatTabFilter === "all" || chatTabFilter === "contacts") {
         Object.entries(mySavedContacts).forEach(([cid, c]) => {
           const regUser = findRegisteredUserForContact(c);
@@ -2081,7 +1898,7 @@
                       <h4 class="text-xs font-extrabold text-slate-800 truncate">${displayName}</h4>
                       ${regUser.isAdmin ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 font-extrabold">ADMIN</span>' : ''}
                     </div>
-                    <p class="text-[11px] text-emerald-600 font-semibold truncate mt-0.5">Terdaftar • ${subIdentity || regUser.email}</p>
+                    <p class="text-[11px] text-emerald-600 font-semibold truncate mt-0.5">Terdaftar • ${subIdentity || regUser.email || regUser.phone}</p>
                   </div>
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
@@ -2126,7 +1943,6 @@
           }
         });
 
-        // 3. Jika Pengguna Biasa belum menyimpan Admin, tampilkan Pembuat Aplikasi agar mudah dihubungi
         const adminUser = Object.values(allUsers).find(u => u.isAdmin);
         const alreadySavedAdmin = adminUser && Object.values(mySavedContacts).some(c => findRegisteredUserForContact(c)?.uid === adminUser.uid);
         if (!currentUser.isAdmin && adminUser && !alreadySavedAdmin) {
@@ -2145,19 +1961,18 @@
           }
         }
 
-        // 4. Jika Admin login, tampilkan semua pengguna terdaftar agar mudah dipantau
         if (currentUser.isAdmin) {
           Object.values(allUsers).forEach(u => {
             if (u.uid === currentUser.uid) return;
             const alreadyInSaved = Object.values(mySavedContacts).some(c => findRegisteredUserForContact(c)?.uid === u.uid);
             if (alreadyInSaved) return;
-            if (searchQ && !u.name.toLowerCase().includes(searchQ) && !u.email.toLowerCase().includes(searchQ)) return;
+            if (searchQ && !u.name.toLowerCase().includes(searchQ) && !(u.email || "").toLowerCase().includes(searchQ)) return;
             html += `
               <div onclick="openDirectChat('${u.uid}')" class="soft-card p-3.5 flex items-center gap-3 cursor-pointer">
                 <img src="${u.avatar || 'images/logo.png'}" class="w-12 h-12 rounded-2xl object-cover border border-slate-100 shrink-0" />
                 <div class="flex-1 min-w-0">
                   <h4 class="text-xs font-extrabold text-slate-800 truncate">${u.name}</h4>
-                  <p class="text-[11px] text-slate-400 truncate mt-0.5">${u.email}</p>
+                  <p class="text-[11px] text-slate-400 truncate mt-0.5">${u.phone || u.email}</p>
                 </div>
               </div>`;
           });
@@ -2368,7 +2183,8 @@
       isSpyMode = false;
       document.getElementById("chat-room-view").classList.add("hidden");
     };
-    // ================= WEBRTC PANGGILAN SUARA & VIDEO CALL (SUARA JERNIH + SPEAKER) =================
+
+    // ================= WEBRTC PANGGILAN SUARA & VIDEO CALL =================
     function playRingtone(isIncoming = true) {
       stopRingtone();
       const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -2772,7 +2588,7 @@
     };
 
     window.openFinanceModal = () => {
-      document.getElementById("fin-input-date").value = new Date().toISOString().split("T")[0];
+      document.getElementById("fin-input-date").value = getLocalTodayStr();
       document.getElementById("fin-input-amount").value = "";
       document.getElementById("fin-input-note").value = "";
       document.getElementById("modal-finance").classList.remove("hidden");
@@ -2799,7 +2615,7 @@
     };
 
     function renderFinanceSummaryAndCharts() {
-      const todayStr = new Date().toISOString().split("T")[0];
+      const todayStr = getLocalTodayStr();
       const monthPrefix = todayStr.slice(0, 7);
       let totalIn = 0, totalOut = 0, monthOut = 0, todayOut = 0;
       const catTotals = {};
@@ -2892,7 +2708,7 @@
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `Pembukuan_Keuangan_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.download = `Pembukuan_Keuangan_${getLocalTodayStr()}.csv`;
       a.click();
     };
 
@@ -2990,7 +2806,7 @@
       }).join("");
     }
 
-    // ================= TO-DO LIST & ALARM (PERBAIKAN ZONA WAKTU LOKAL & UNLOCK AUDIO) =================
+    // ================= TO-DO LIST & ALARM =================
     function getLocalTodayStr() {
       const d = new Date();
       const y = d.getFullYear();
@@ -2999,7 +2815,6 @@
       return `${y}-${m}-${day}`;
     }
 
-    // Pancing izin audio browser saat user klik tombol Simpan atau Tes
     function unlockAlarmAudio() {
       const audio = document.getElementById("todo-alarm-audio");
       if (!audio) return;
@@ -3056,33 +2871,48 @@
     };
 
     window.addTodoItem = async (e) => {
-      e.preventDefault();
-      unlockAlarmAudio(); // Buka kunci autoplay browser
-      if ("Notification" in window && Notification.permission === "default") {
-        Notification.requestPermission();
+      if (e) e.preventDefault();
+      try {
+        if (!currentUser || !currentUser.uid) {
+          return showToast("Sesi akun belum siap, silakan muat ulang halaman.");
+        }
+
+        const titleInput = document.getElementById("todo-title-input");
+        const dateInput = document.getElementById("todo-date-input");
+        const timeInput = document.getElementById("todo-time-input");
+        const priorityInput = document.getElementById("todo-priority-input");
+        const soundInput = document.getElementById("todo-alarm-sound");
+
+        const title = titleInput.value.trim();
+        if (!title) return showToast("Tulis judul tugas terlebih dahulu!");
+
+        const date = dateInput.value || getLocalTodayStr();
+        const time = timeInput.value || "";
+        const priority = priorityInput.value;
+        const alarmSound = soundInput.value;
+
+        try { unlockAlarmAudio(); } catch (_) {}
+        if ("Notification" in window && Notification.permission === "default") {
+          Notification.requestPermission().catch(() => {});
+        }
+
+        await push(ref(db, `user_data/${currentUser.uid}/todos`), {
+          title,
+          date,
+          time,
+          priority,
+          alarmSound,
+          alarmTriggered: false,
+          done: false,
+          createdAt: Date.now()
+        });
+
+        titleInput.value = "";
+        timeInput.value = "";
+        showToast(time ? `Tugas disimpan! Alarm aktif pukul ${time}` : "Tugas berhasil disimpan!");
+      } catch (err) {
+        showToast("Gagal menyimpan tugas: " + err.message);
       }
-
-      const title = document.getElementById("todo-title-input").value.trim();
-      const date = document.getElementById("todo-date-input").value || getLocalTodayStr();
-      const time = document.getElementById("todo-time-input").value || "";
-      const priority = document.getElementById("todo-priority-input").value;
-      const alarmSound = document.getElementById("todo-alarm-sound").value;
-
-      if (!title) return;
-      await push(ref(db, `user_data/${currentUser.uid}/todos`), {
-        title,
-        date,
-        time,
-        priority,
-        alarmSound,
-        alarmTriggered: false,
-        done: false,
-        createdAt: Date.now()
-      });
-
-      document.getElementById("todo-title-input").value = "";
-      document.getElementById("todo-time-input").value = "";
-      showToast(time ? `Tugas disimpan! Alarm aktif pukul ${time}` : "Tugas ditambahkan!");
     };
 
     window.toggleTodoDone = async (id, curDone) => {
@@ -3128,7 +2958,6 @@
       audio.loop = true;
       audio.src = item.alarmSound || "sound/alaram1.mp3";
       audio.play().catch(() => {
-        // Jika MP3 diblokir browser atau file tidak ada, bunyikan buzzer cadangan
         playFallbackAlarmBeep();
       });
 
@@ -3153,6 +2982,7 @@
       stopFallbackAlarmBeep();
       document.getElementById("modal-alarm-ringing").classList.add("hidden");
     };
+
     function renderTodoList() {
       const box = document.getElementById("todo-list-container");
       const dashPrev = document.getElementById("dash-todo-preview");
@@ -3315,7 +3145,7 @@
     window.openProfileModal = () => {
       document.getElementById("profile-modal-avatar").src = currentUser.avatar || "images/logo.png";
       document.getElementById("profile-modal-name").textContent = currentUser.name;
-      document.getElementById("profile-modal-email").textContent = currentUser.email;
+      document.getElementById("profile-modal-email").textContent = currentUser.email || currentUser.phone || "";
       document.getElementById("profile-modal-phone").value = currentUser.phone || "";
       document.getElementById("modal-profile").classList.remove("hidden");
     };
@@ -3391,7 +3221,7 @@
       const manageBox = document.getElementById("admin-contacts-manage");
       manageBox.innerHTML = Object.values(allUsers).filter(u => !u.isAdmin).map(u => `
         <div class="flex items-center justify-between p-2 rounded-xl bg-slate-50 text-xs">
-          <span class="font-bold text-slate-700">${u.name} (${u.email})</span>
+          <span class="font-bold text-slate-700">${u.name} (${u.phone || u.email})</span>
           <button onclick="adminDeleteContact('${u.uid}')" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold">Hapus Akun</button>
         </div>`).join("") || "<p class='text-xs text-slate-400'>Belum ada pengguna lain.</p>";
     }
