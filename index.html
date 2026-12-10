@@ -3023,7 +3023,59 @@
     }
 
     // ================= PEMUTAR MEDIA LAGU & PLAYLIST EKSTERNAL =================
+    // ================= PEMUTAR MEDIA LAGU, YOUTUBE & PLAYLIST EKSTERNAL =================
     const mediaAudio = document.getElementById("global-media-audio");
+    let ytPlayer = null;
+    let ytReady = false;
+    let ytProgressTimer = null;
+    let activeMediaMode = "audio"; // "audio" | "youtube"
+
+    window.onYouTubeIframeAPIReady = () => {
+      ytPlayer = new YT.Player("yt-iframe-host", {
+        height: "100%",
+        width: "100%",
+        playerVars: { playsinline: 1, rel: 0, modestbranding: 1 },
+        events: {
+          onReady: () => { ytReady = true; },
+          onStateChange: (e) => {
+            if (e.data === YT.PlayerState.PLAYING) {
+              updatePlayIcons(true);
+              startYtProgressLoop();
+            } else if (e.data === YT.PlayerState.PAUSED) {
+              updatePlayIcons(false);
+              stopYtProgressLoop();
+            } else if (e.data === YT.PlayerState.ENDED) {
+              stopYtProgressLoop();
+              nextTrack();
+            }
+          }
+        }
+      });
+    };
+
+    function extractYouTubeId(url) {
+      const m = String(url || "").match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/|v\/))([a-zA-Z0-9_-]{11})/);
+      return m ? m[1] : null;
+    }
+
+    function startYtProgressLoop() {
+      stopYtProgressLoop();
+      ytProgressTimer = setInterval(() => {
+        if (!ytPlayer || !ytReady || activeMediaMode !== "youtube") return;
+        const cur = ytPlayer.getCurrentTime ? ytPlayer.getCurrentTime() : 0;
+        const dur = ytPlayer.getDuration ? ytPlayer.getDuration() : 0;
+        if (dur > 0) {
+          document.getElementById("media-seek").value = (cur / dur) * 100;
+          const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+          document.getElementById("media-time-cur").textContent = fmt(cur);
+          document.getElementById("media-time-dur").textContent = fmt(dur);
+        }
+      }, 800);
+    }
+
+    function stopYtProgressLoop() {
+      if (ytProgressTimer) { clearInterval(ytProgressTimer); ytProgressTimer = null; }
+    }
 
     window.loadLocalAudioFiles = (e) => {
       const files = Array.from(e.target.files || []);
@@ -3033,6 +3085,7 @@
           id: "local_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
           title: f.name.replace(/\.[^/.]+$/, ""),
           url: URL.createObjectURL(f),
+          sourceType: "local",
           isLocal: true
         });
       });
@@ -3045,14 +3098,29 @@
       const urlInp = document.getElementById("media-url-input");
       const titleInp = document.getElementById("media-title-input");
       const url = urlInp.value.trim();
-      if (!url) return showToast("Tempel tautan MP3 atau playlist eksternal terlebih dahulu!");
-      const title = titleInp.value.trim() || url.split("/").pop().split("?")[0] || "Tautan Playlist Audio";
+      if (!url) return showToast("Tempel tautan YouTube atau MP3 terlebih dahulu!");
+
+      const ytId = extractYouTubeId(url);
+      const defaultTitle = ytId ? `Lagu YouTube (${ytId})` : (url.split("/").pop().split("?")[0] || "Tautan Audio");
+      const title = titleInp.value.trim() || defaultTitle;
+
       urlInp.value = "";
       titleInp.value = "";
-      await push(ref(db, `user_data/${currentUser.uid}/playlist`), {
-        title, url, isLocal: false, createdAt: Date.now()
+
+      const newRef = await push(ref(db, `user_data/${currentUser.uid}/playlist`), {
+        title,
+        url,
+        ytId: ytId || "",
+        sourceType: ytId ? "youtube" : "stream",
+        isLocal: false,
+        createdAt: Date.now()
       });
-      showToast("Tautan lagu/playlist disimpan!");
+
+      showToast(ytId ? "Tautan YouTube disimpan!" : "Tautan audio disimpan!");
+      setTimeout(() => {
+        const idx = mediaPlaylist.findIndex(t => t.id === newRef.key);
+        if (idx !== -1) playTrackAt(idx);
+      }, 300);
     };
 
     window.deletePlaylistTrack = async (id, isLocal) => {
@@ -3067,20 +3135,22 @@
     function renderMediaPlaylist() {
       const box = document.getElementById("media-playlist-container");
       if (!mediaPlaylist.length) {
-        box.innerHTML = `<p class="text-xs text-slate-400">Belum ada lagu di daftar putar. Ketuk "+ Pilih Lagu" di atas.</p>`;
+        box.innerHTML = `<p class="text-xs text-slate-400">Belum ada lagu di daftar putar. Ketuk "+ Pilih Lagu" atau tempel link YouTube di atas.</p>`;
         return;
       }
       box.innerHTML = mediaPlaylist.map((t, idx) => {
         const active = idx === currentTrackIdx;
+        const isYt = t.sourceType === "youtube" || !!extractYouTubeId(t.url);
+        const subLabel = isYt ? "YouTube Online" : (t.isLocal ? "File Perangkat Lokal" : "Tautan MP3 Online");
         return `
           <div class="soft-card p-3 flex items-center justify-between gap-2 ${active ? 'border-blue-500 bg-blue-50/40' : ''}">
             <div onclick="playTrackAt(${idx})" class="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer">
-              <div class="w-9 h-9 rounded-xl ${active ? 'btn-gradient text-white' : 'bg-slate-100 text-slate-600'} flex items-center justify-center text-xs font-extrabold shrink-0">
-                ${active ? '▶' : idx + 1}
+              <div class="w-9 h-9 rounded-xl ${active ? 'btn-gradient text-white' : (isYt ? 'bg-rose-50 text-rose-600' : 'bg-slate-100 text-slate-600')} flex items-center justify-center text-xs font-extrabold shrink-0">
+                ${active ? '▶' : (isYt ? 'YT' : idx + 1)}
               </div>
               <div class="min-w-0">
                 <p class="text-xs font-extrabold text-slate-800 truncate">${t.title}</p>
-                <p class="text-[10px] text-slate-400">${t.isLocal ? 'File Perangkat Lokal' : 'Tautan Playlist Online'}</p>
+                <p class="text-[10px] ${isYt ? 'text-rose-500 font-semibold' : 'text-slate-400'}">${subLabel}</p>
               </div>
             </div>
             <button onclick="deletePlaylistTrack('${t.id}', ${!!t.isLocal})" class="p-1.5 text-slate-400 hover:text-rose-500">✕</button>
@@ -3092,24 +3162,69 @@
       if (!mediaPlaylist[idx]) return;
       currentTrackIdx = idx;
       const track = mediaPlaylist[idx];
-      mediaAudio.src = track.url;
-      mediaAudio.play().catch(() => showToast("Gagal memutar tautan audio ini (pastikan link langsung ke file audio/MP3)."));
+      const ytId = track.ytId || extractYouTubeId(track.url);
+
       document.getElementById("media-now-title").textContent = track.title;
       document.getElementById("mini-player-title").textContent = track.title;
-      document.getElementById("media-now-sub").textContent = track.isLocal ? "Memutar dari penyimpanan perangkat" : "Memutar dari tautan playlist";
-      updatePlayIcons(true);
+      document.getElementById("media-seek").value = 0;
+      document.getElementById("media-time-cur").textContent = "00:00";
+      document.getElementById("media-time-dur").textContent = "00:00";
+
+      if (ytId) {
+        activeMediaMode = "youtube";
+        mediaAudio.pause();
+        document.getElementById("media-disc").classList.add("hidden");
+        document.getElementById("yt-player-wrapper").classList.remove("hidden");
+        document.getElementById("media-now-sub").textContent = "Memutar dari YouTube Online";
+
+        if (ytPlayer && ytReady) {
+          ytPlayer.loadVideoById(ytId);
+          updatePlayIcons(true);
+        } else {
+          setTimeout(() => {
+            if (ytPlayer && ytReady) {
+              ytPlayer.loadVideoById(ytId);
+              updatePlayIcons(true);
+            }
+          }, 900);
+        }
+      } else {
+        activeMediaMode = "audio";
+        stopYtProgressLoop();
+        if (ytPlayer && ytReady && ytPlayer.stopVideo) ytPlayer.stopVideo();
+        document.getElementById("yt-player-wrapper").classList.add("hidden");
+        document.getElementById("media-disc").classList.remove("hidden");
+
+        mediaAudio.src = track.url;
+        mediaAudio.play().catch(() => showToast("Gagal memutar tautan audio ini (pastikan link langsung ke MP3)."));
+        document.getElementById("media-now-sub").textContent = track.isLocal ? "Memutar dari penyimpanan perangkat" : "Memutar dari tautan MP3";
+        updatePlayIcons(true);
+      }
+
       renderMediaPlaylist();
     };
 
     window.togglePlayMedia = () => {
-      if (!mediaPlaylist.length) return showToast("Pilih lagu terlebih dahulu!");
+      if (!mediaPlaylist.length) return showToast("Pilih lagu atau tempel link YouTube terlebih dahulu!");
       if (currentTrackIdx === -1) return playTrackAt(0);
-      if (mediaAudio.paused) {
-        mediaAudio.play();
-        updatePlayIcons(true);
+
+      if (activeMediaMode === "youtube" && ytPlayer && ytReady) {
+        const state = ytPlayer.getPlayerState();
+        if (state === YT.PlayerState.PLAYING) {
+          ytPlayer.pauseVideo();
+          updatePlayIcons(false);
+        } else {
+          ytPlayer.playVideo();
+          updatePlayIcons(true);
+        }
       } else {
-        mediaAudio.pause();
-        updatePlayIcons(false);
+        if (mediaAudio.paused) {
+          mediaAudio.play();
+          updatePlayIcons(true);
+        } else {
+          mediaAudio.pause();
+          updatePlayIcons(false);
+        }
       }
     };
 
@@ -3124,7 +3239,10 @@
     };
 
     window.seekMedia = (val) => {
-      if (mediaAudio.duration) {
+      if (activeMediaMode === "youtube" && ytPlayer && ytReady && ytPlayer.getDuration) {
+        const dur = ytPlayer.getDuration();
+        if (dur > 0) ytPlayer.seekTo((val / 100) * dur, true);
+      } else if (mediaAudio.duration) {
         mediaAudio.currentTime = (val / 100) * mediaAudio.duration;
       }
     };
@@ -3136,7 +3254,7 @@
     }
 
     mediaAudio.ontimeupdate = () => {
-      if (!mediaAudio.duration) return;
+      if (activeMediaMode !== "audio" || !mediaAudio.duration) return;
       document.getElementById("media-seek").value = (mediaAudio.currentTime / mediaAudio.duration) * 100;
       const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
       document.getElementById("media-time-cur").textContent = fmt(mediaAudio.currentTime);
