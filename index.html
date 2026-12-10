@@ -191,14 +191,15 @@
         </div>
 
         <!-- Form Masuk -->
+        <!-- Form Masuk -->
         <form id="form-login" onsubmit="handleLogin(event)" class="space-y-3">
           <div>
-            <label class="text-[11px] font-bold text-slate-500 ml-1">Alamat Email</label>
+            <label class="text-[11px] font-bold text-slate-500 ml-1">Email atau Nomor HP / WhatsApp</label>
             <div
               class="flex items-center bg-slate-100 rounded-2xl px-3.5 py-2.5 mt-1 border border-slate-200/70 focus-within:border-blue-500 focus-within:bg-white">
-              <i data-lucide="mail" class="w-4 h-4 text-blue-500 mr-2.5"></i>
-              <input type="email" id="login-email" oninput="checkAdminInput(this.value, 'login-admin-pin-wrap')"
-                required placeholder="nama@email.com"
+              <i data-lucide="user-check" class="w-4 h-4 text-blue-500 mr-2.5"></i>
+              <input type="text" id="login-identifier" oninput="checkAdminInput(this.value, 'login-admin-pin-wrap')"
+                required placeholder="Contoh: 08123456789 atau nama@email.com"
                 class="bg-transparent w-full text-sm outline-none text-slate-800" />
             </div>
           </div>
@@ -214,6 +215,55 @@
 
           <button type="submit" class="btn-gradient w-full py-3 rounded-2xl font-bold text-sm mt-2">Lanjutkan
             Masuk</button>
+        </form>
+
+        <!-- Form Daftar Baru -->
+        <form id="form-register" onsubmit="handleRegister(event)" class="space-y-2.5 hidden">
+          <div class="flex items-center gap-3 bg-slate-50 p-2.5 rounded-2xl border border-slate-200/70">
+            <img id="reg-avatar-preview" src="https://ui-avatars.com/api/?name=User&background=0072ff&color=fff"
+              class="w-12 h-12 rounded-2xl object-cover border border-blue-200" />
+            <div class="flex-1">
+              <p class="text-xs font-bold text-slate-700">Foto Profil (Opsional)</p>
+              <label
+                class="inline-block mt-1 text-[11px] font-semibold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-lg cursor-pointer">
+                Pilih Foto
+                <input type="file" accept="image/*" onchange="previewAvatar(event, 'reg-avatar-preview', true)"
+                  class="hidden" />
+              </label>
+            </div>
+          </div>
+
+          <div class="flex items-center bg-slate-100 rounded-2xl px-3.5 py-2.5 border border-slate-200/70">
+            <i data-lucide="user" class="w-4 h-4 text-blue-500 mr-2.5"></i>
+            <input type="text" id="reg-name" required placeholder="Nama Panggilan Anda"
+              class="bg-transparent w-full text-sm outline-none" />
+          </div>
+
+          <div class="flex items-center bg-slate-100 rounded-2xl px-3.5 py-2.5 border border-slate-200/70">
+            <i data-lucide="phone" class="w-4 h-4 text-blue-500 mr-2.5"></i>
+            <input type="tel" id="reg-phone" oninput="checkAdminRegisterInput()"
+              placeholder="Nomor HP / WA (Contoh: 0812... atau +62812...)"
+              class="bg-transparent w-full text-sm outline-none" />
+          </div>
+
+          <div class="flex items-center bg-slate-100 rounded-2xl px-3.5 py-2.5 border border-slate-200/70">
+            <i data-lucide="mail" class="w-4 h-4 text-blue-500 mr-2.5"></i>
+            <input type="email" id="reg-email" oninput="checkAdminRegisterInput()"
+              placeholder="Alamat Email (Boleh dikosongkan jika pakai No HP)"
+              class="bg-transparent w-full text-sm outline-none" />
+          </div>
+
+          <p class="text-[10px] text-slate-400 px-1">*Isi salah satu saja (Nomor HP atau Email) sudah bisa mendaftar.</p>
+
+          <div id="reg-admin-pin-wrap" class="hidden">
+            <div class="flex items-center bg-amber-50 rounded-2xl px-3.5 py-2.5 border border-amber-300">
+              <i data-lucide="shield-check" class="w-4 h-4 text-amber-600 mr-2.5"></i>
+              <input type="password" id="reg-admin-pin" placeholder="PIN Rahasia Admin"
+                class="bg-transparent w-full text-sm outline-none" />
+            </div>
+          </div>
+
+          <button type="submit" class="btn-gradient w-full py-3 rounded-2xl font-bold text-sm">Daftar & Masuk</button>
         </form>
 
         <!-- Form Daftar Baru -->
