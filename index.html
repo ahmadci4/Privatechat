@@ -1233,7 +1233,7 @@
   <!-- ================= FIREBASE SDK & LOGIKA LENGKAP SUPER-APP ================= -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import { getDatabase, ref, set, get, push, update, remove, onValue, off } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
     import { getMessaging, getToken } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
 
@@ -1533,30 +1533,59 @@
       location.reload();
     };
 
-    onAuthStateChanged(auth, async (user) => {
-      if (!user) {
-        document.getElementById("auth-screen").classList.remove("hidden");
-        document.getElementById("main-app").classList.add("hidden");
-        return;
-      }
+    // ================= AUTHENTIKASI TANPA SANDI (EMAIL ATAU NOMOR HP) =================
+    const ADMIN_PHONE = "6285239892425";
+    const SESSION_STORAGE_KEY = "ngarang_active_uid";
 
-      const snap = await get(ref(db, "users/" + user.uid));
-      let profile = snap.val();
-      if (!profile) {
-        const isAdm = user.email.toLowerCase() === ADMIN_EMAIL;
-        profile = {
-          uid: user.uid,
-          name: isAdm ? "Pembuat Aplikasi (Admin)" : user.email.split("@")[0],
-          email: user.email.toLowerCase(),
-          phone: "",
-          avatar: "images/logo.png",
-          isAdmin: isAdm
-        };
-        await set(ref(db, "users/" + user.uid), profile);
-      }
+    function isAdminIdentifier(rawVal) {
+      const val = String(rawVal || "").trim().toLowerCase();
+      if (!val) return false;
+      if (val === ADMIN_EMAIL) return true;
+      const norm = normalizePhone(val);
+      return norm && norm === ADMIN_PHONE;
+    }
 
+    window.switchAuthTab = (mode) => {
+      const isLogin = mode === "login";
+      document.getElementById("form-login").classList.toggle("hidden", !isLogin);
+      document.getElementById("form-register").classList.toggle("hidden", isLogin);
+      document.getElementById("tab-login").className = isLogin
+        ? "flex-1 py-2 text-xs font-bold rounded-xl bg-white text-blue-600 shadow-sm transition"
+        : "flex-1 py-2 text-xs font-bold rounded-xl text-slate-500 transition";
+      document.getElementById("tab-register").className = !isLogin
+        ? "flex-1 py-2 text-xs font-bold rounded-xl bg-white text-blue-600 shadow-sm transition"
+        : "flex-1 py-2 text-xs font-bold rounded-xl text-slate-500 transition";
+    };
+
+    window.checkAdminInput = (val, wrapId) => {
+      document.getElementById(wrapId).classList.toggle("hidden", !isAdminIdentifier(val));
+    };
+
+    window.checkAdminRegisterInput = () => {
+      const em = document.getElementById("reg-email").value;
+      const ph = document.getElementById("reg-phone").value;
+      const isAdm = isAdminIdentifier(em) || isAdminIdentifier(ph);
+      document.getElementById("reg-admin-pin-wrap").classList.toggle("hidden", !isAdm);
+    };
+
+    window.previewAvatar = async (e, previewId, isReg) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const b64 = await compressImage(file, 260, 0.75);
+      document.getElementById(previewId).src = b64;
+      if (isReg) regAvatarBase64 = b64;
+    };
+
+    async function ensureFirebaseAnonAuth() {
+      if (!auth.currentUser) {
+        await signInAnonymously(auth);
+      }
+    }
+
+    function activateUserSession(profile) {
+      localStorage.setItem(SESSION_STORAGE_KEY, profile.uid);
       currentUser = profile;
-      currentUser.isAdmin = profile.email.toLowerCase() === ADMIN_EMAIL;
+      currentUser.isAdmin = (profile.email || "").toLowerCase() === ADMIN_EMAIL || normalizePhone(profile.phone) === ADMIN_PHONE;
 
       document.getElementById("auth-screen").classList.add("hidden");
       document.getElementById("main-app").classList.remove("hidden");
@@ -1573,8 +1602,142 @@
       setupPushNotifications(currentUser.uid);
       startTodoAlarmWatcher();
       lucide.createIcons();
-    });
+    }
 
+    window.handleLogin = async (e) => {
+      e.preventDefault();
+      const rawInput = document.getElementById("login-identifier").value.trim();
+      const pin = document.getElementById("login-admin-pin").value.trim();
+      if (!rawInput) return showToast("Masukkan Email atau Nomor HP Anda!");
+
+      const isAdm = isAdminIdentifier(rawInput);
+      if (isAdm && pin !== ADMIN_SECRET_PIN) {
+        return showToast("PIN Rahasia Pembuat Aplikasi salah!");
+      }
+
+      try {
+        showToast("Memeriksa akun...");
+        await ensureFirebaseAnonAuth();
+
+        const isEmailInput = rawInput.includes("@");
+        const cleanEmail = isEmailInput ? rawInput.toLowerCase() : "";
+        const cleanPhone = !isEmailInput ? normalizePhone(rawInput) : "";
+
+        const usersSnap = await get(ref(db, "users"));
+        const usersMap = usersSnap.val() || {};
+        const matched = Object.values(usersMap).find(u => {
+          if (cleanEmail && (u.email || "").toLowerCase() === cleanEmail) return true;
+          if (cleanPhone && u.phone && normalizePhone(u.phone) === cleanPhone) return true;
+          return false;
+        });
+
+        if (matched) {
+          showToast("Selamat datang kembali, " + matched.name + "!");
+          return activateUserSession(matched);
+        }
+
+        // Jika Admin belum pernah dibuat di database, buatkan otomatis
+        if (isAdm) {
+          const newUid = "admin_" + Date.now();
+          const adminProfile = {
+            uid: newUid,
+            name: "Pembuat Aplikasi (Admin)",
+            email: ADMIN_EMAIL,
+            phone: ADMIN_PHONE,
+            avatar: "images/logo.png",
+            isAdmin: true,
+            createdAt: Date.now()
+          };
+          await set(ref(db, "users/" + newUid), adminProfile);
+          return activateUserSession(adminProfile);
+        }
+
+        showToast("Email/Nomor HP belum terdaftar. Silakan klik tab Daftar Baru.");
+        switchAuthTab("register");
+        if (isEmailInput) document.getElementById("reg-email").value = cleanEmail;
+        else document.getElementById("reg-phone").value = rawInput;
+      } catch (err) {
+        showToast("Gagal masuk: " + err.message);
+      }
+    };
+
+    window.handleRegister = async (e) => {
+      e.preventDefault();
+      const name = document.getElementById("reg-name").value.trim();
+      const phone = normalizePhone(document.getElementById("reg-phone").value.trim());
+      const email = document.getElementById("reg-email").value.trim().toLowerCase();
+      const pin = document.getElementById("reg-admin-pin").value.trim();
+
+      if (!phone && !email) {
+        return showToast("Isi minimal Nomor HP atau Alamat Email Anda!");
+      }
+
+      const isAdmin = isAdminIdentifier(email) || isAdminIdentifier(phone);
+      if (isAdmin && pin !== ADMIN_SECRET_PIN) {
+        return showToast("PIN Rahasia Admin salah!");
+      }
+
+      try {
+        showToast("Menyiapkan akun Anda...");
+        await ensureFirebaseAnonAuth();
+
+        const usersSnap = await get(ref(db, "users"));
+        const usersMap = usersSnap.val() || {};
+        const existing = Object.values(usersMap).find(u =>
+          (email && (u.email || "").toLowerCase() === email) ||
+          (phone && u.phone && normalizePhone(u.phone) === phone)
+        );
+
+        if (existing) {
+          showToast("Akun sudah terdaftar! Langsung masuk ke akun Anda...");
+          return activateUserSession(existing);
+        }
+
+        const newUid = "usr_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+        const avatar = regAvatarBase64 || `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=0072ff&color=fff`;
+        const profile = {
+          uid: newUid,
+          name: isAdmin ? `${name} (Admin)` : name,
+          email: email || "",
+          phone: phone || "",
+          avatar,
+          isAdmin,
+          createdAt: Date.now()
+        };
+
+        await set(ref(db, "users/" + newUid), profile);
+        showToast("Pendaftaran berhasil! Selamat datang.");
+        activateUserSession(profile);
+      } catch (err) {
+        showToast("Gagal mendaftar: " + err.message);
+      }
+    };
+
+    window.logoutUser = async () => {
+      localStorage.removeItem(SESSION_STORAGE_KEY);
+      await signOut(auth).catch(() => { });
+      location.reload();
+    };
+
+    onAuthStateChanged(auth, async (user) => {
+      const savedUid = localStorage.getItem(SESSION_STORAGE_KEY);
+      if (!user || !savedUid) {
+        document.getElementById("auth-screen").classList.remove("hidden");
+        document.getElementById("main-app").classList.add("hidden");
+        return;
+      }
+
+      const snap = await get(ref(db, "users/" + savedUid));
+      const profile = snap.val();
+      if (!profile) {
+        localStorage.removeItem(SESSION_STORAGE_KEY);
+        document.getElementById("auth-screen").classList.remove("hidden");
+        document.getElementById("main-app").classList.add("hidden");
+        return;
+      }
+
+      activateUserSession(profile);
+    });
     // ================= SINKRONISASI REALTIME FIREBASE =================
     function initRealtimeListeners() {
       const uid = currentUser.uid;
