@@ -163,6 +163,84 @@
     </div>
 
     <!-- ================= LAYAR 0: LOGIN / DAFTAR TANPA SANDI ================= -->
+    <!-- ================= LAYAR PENYAMARAN (GAYA BERANDA GOOGLE) ================= -->
+<div id="stealth-search" class="fixed inset-0 z-[200] bg-white text-slate-800 flex flex-col items-center justify-center px-6">
+  <div class="w-full max-w-lg text-center -mt-20">
+    <!-- Judul / Logo Gaya Mesin Pencari -->
+    <h1 class="text-5xl md:text-6xl font-bold tracking-tight mb-7 select-none">
+      <span class="text-[#4285F4]">G</span><span class="text-[#EA4335]">o</span><span class="text-[#FBBC05]">o</span><span class="text-[#4285F4]">g</span><span class="text-[#34A853]">l</span><span class="text-[#EA4335]">e</span>
+    </h1>
+
+    <!-- Form Kolom Pencarian -->
+    <form onsubmit="handleStealthSearch(event)" class="w-full">
+      <div class="flex items-center w-full h-12 px-4 rounded-full border border-slate-200 hover:shadow-md focus-within:shadow-md transition bg-white">
+        <i data-lucide="search" class="w-4 h-4 text-slate-400 mr-3 shrink-0"></i>
+        <input
+          type="text"
+          id="stealth-search-input"
+          autocomplete="off"
+          placeholder="Telusuri Google atau ketik URL"
+          class="flex-1 bg-transparent text-sm md:text-base text-slate-800 outline-none"
+        />
+      </div>
+
+      <div class="flex items-center justify-center gap-3 mt-7">
+        <button type="submit" class="px-5 py-2 rounded bg-[#f8f9fa] hover:border-slate-300 border border-transparent text-xs md:text-sm font-medium text-slate-700 transition">
+          Penelusuran Google
+        </button>
+        <button type="button" onclick="window.location.href='https://www.google.com/doodles'" class="px-5 py-2 rounded bg-[#f8f9fa] hover:border-slate-300 border border-transparent text-xs md:text-sm font-medium text-slate-700 transition">
+          Saya Lagi Beruntung
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Footer Tipis -->
+  <div class="fixed bottom-0 left-0 right-0 bg-[#f2f2f2] px-6 py-3 text-xs text-slate-500 flex items-center justify-between border-t border-slate-200">
+    <span>Indonesia</span>
+    <div class="flex gap-4">
+      <span>Privasi</span>
+      <span>Persyaratan</span>
+    </div>
+  </div>
+</div>
+
+<script>
+  // DAFTAR KATA KUNCI RAHASIA (bisa Anda tambah/ubah bebas, gunakan huruf kecil semua)
+  const SECRET_KEYWORDS = [
+    "sejak 2010",
+    "1,5 dekade",
+    "KPS",
+    "kilas balik",
+    "kelas dekat wc",
+    "tika vierania"
+  ];
+
+  function handleStealthSearch(e) {
+    e.preventDefault();
+    const rawQuery = document.getElementById("stealth-search-input").value.trim();
+    const normalized = rawQuery.toLowerCase();
+
+    if (!normalized) return;
+
+    // Cek apakah kata kunci cocok dengan daftar rahasia
+    if (SECRET_KEYWORDS.includes(normalized)) {
+      document.getElementById("stealth-search").classList.add("hidden");
+      document.getElementById("stealth-search-input").value = "";
+      return;
+    }
+
+    // Jika bukan kata kunci rahasia, lempar ke pencarian Google sungguhan
+    window.location.href = "https://www.google.com/search?q=" + encodeURIComponent(rawQuery);
+  }
+
+  // Fungsi kunci cepat (bisa dipanggil dari tombol di dalam aplikasi)
+  window.lockToStealth = () => {
+    document.getElementById("stealth-search").classList.remove("hidden");
+    document.getElementById("stealth-search-input").value = "";
+  };
+</script>
+
     <div id="auth-screen" class="hero-gradient w-full h-full flex flex-col justify-between p-6 overflow-y-auto z-50">
       <div class="flex items-center justify-between pt-2">
         <span
