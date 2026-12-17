@@ -206,15 +206,19 @@
 </div>
 
 <script>
-  // DAFTAR KATA KUNCI RAHASIA (bisa Anda tambah/ubah bebas, gunakan huruf kecil semua)
+  // DAFTAR KATA KUNCI RAHASIA UNTUK APLIKASI INI (Privatechat)
   const SECRET_KEYWORDS = [
-    "sejak 2010",
-    "1,5 dekade",
-    "KPS",
-    "kilas balik",
-    "kelas dekat wc",
-    "tika vierania"
+    "rinjani",
+    "bayan",
+    "kopi hitam",
+    "meja kayu",
+    "buka ruang"
   ];
+
+  // KATA KUNCI UNTUK REDIRECT KE WEBSITE RAHASIA LAIN
+  const REDIRECT_KEYWORDS = {
+    "my incoginto": "https://ahmadci4.github.io/myincoginto/"
+  };
 
   function handleStealthSearch(e) {
     e.preventDefault();
@@ -223,18 +227,24 @@
 
     if (!normalized) return;
 
-    // Cek apakah kata kunci cocok dengan daftar rahasia
+    // 1. Cek apakah kata kunci untuk membuka website rahasia lain
+    if (REDIRECT_KEYWORDS[normalized]) {
+      window.location.href = REDIRECT_KEYWORDS[normalized];
+      return;
+    }
+
+    // 2. Cek apakah kata kunci untuk membuka aplikasi ini (Privatechat)
     if (SECRET_KEYWORDS.includes(normalized)) {
       document.getElementById("stealth-search").classList.add("hidden");
       document.getElementById("stealth-search-input").value = "";
       return;
     }
 
-    // Jika bukan kata kunci rahasia, lempar ke pencarian Google sungguhan
+    // 3. Jika bukan kata kunci rahasia, lempar ke pencarian Google asli
     window.location.href = "https://www.google.com/search?q=" + encodeURIComponent(rawQuery);
   }
 
-  // Fungsi kunci cepat (bisa dipanggil dari tombol di dalam aplikasi)
+  // Fungsi kunci cepat
   window.lockToStealth = () => {
     document.getElementById("stealth-search").classList.remove("hidden");
     document.getElementById("stealth-search-input").value = "";
